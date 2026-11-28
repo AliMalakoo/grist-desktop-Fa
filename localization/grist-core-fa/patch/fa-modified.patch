@@ -2398,7 +2398,7 @@ index cb0bd6bc9..66381db14 100644
  
  const cssLabel = styled("div", `
 diff --git a/app/client/widgets/UserType.ts b/app/client/widgets/UserType.ts
-index 0cc95e429..8f91ed494 100644
+index 0cc95e429..10f86e5c7 100644
 --- a/app/client/widgets/UserType.ts
 +++ b/app/client/widgets/UserType.ts
 @@ -2,6 +2,17 @@
@@ -2505,7 +2505,7 @@ index 0cc95e429..8f91ed494 100644
            dateFormat: "YYYY-MM-DD",
            isCustomDateFormat: false,
 -          alignment: "left",
-+          alignment: rtlDefault("center", "right"),
++          alignment: rtlDefault("center", "left"),
 +          // null means "follow the document language"; true/false pin the calendar for this column.
 +          jalali: null,
          },
@@ -2516,7 +2516,7 @@ index 0cc95e429..8f91ed494 100644
            isCustomDateFormat: false,
            isCustomTimeFormat: false,
 -          alignment: "left",
-+          alignment: rtlDefault("center", "right"),
++          alignment: rtlDefault("center", "left"),
 +          jalali: null,               // See the Date widget above.
          },
        },

@@ -175,7 +175,7 @@ export const typeDefs: any = {
         options: {
           dateFormat: "YYYY-MM-DD",
           isCustomDateFormat: false,
-          alignment: rtlDefault("center", "right"),
+          alignment: rtlDefault("center", "left"),
           // null means "follow the document language"; true/false pin the calendar for this column.
           jalali: null,
         },
@@ -196,7 +196,7 @@ export const typeDefs: any = {
           timeFormat: "h:mma",
           isCustomDateFormat: false,
           isCustomTimeFormat: false,
-          alignment: rtlDefault("center", "right"),
+          alignment: rtlDefault("center", "left"),
           jalali: null,               // See the Date widget above.
         },
       },
