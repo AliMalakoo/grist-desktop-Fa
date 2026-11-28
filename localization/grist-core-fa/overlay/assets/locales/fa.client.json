@@ -1,5 +1,8 @@
 {
-  "ACLUsers": {
+   "breadcrumbs": {
+    "Home": "خانه"
+  },
+ "ACLUsers": {
     "View as": "مشاهده به‌عنوان",
     "Example Users": "کاربران نمونه",
     "Users from table": "کاربران از جدول"
@@ -907,8 +910,7 @@
     "row numbers": "شماره ردیف‌ها"
   },
   "GridView": {
-    "ID": "شناسه",
-    "View record as card": "مشاهدهٔ رکورد به صورت کارت"
+    "ID": "شناسه"
   },
   "GridViewMenus": {
     "Add column": "افزودن ستون",

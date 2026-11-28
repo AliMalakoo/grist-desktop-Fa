@@ -7,16 +7,16 @@ Grist Desktop فارسی توزیع می‌شود. build دسکتاپ نباید
 
 | مسیر | معنی |
 | --- | --- |
-| `REVISION` | commit لایه در مخزن `grist-core-fa` که این عکس از آن گرفته شده (`be6d547`) |
+| `REVISION` | commit لایه در مخزن `grist-core-fa` که این عکس از آن گرفته شده (`2e70966`) |
 | `UPSTREAM.lock` | نسخهٔ `grist-core` که لایه روی آن ساخته شده (`6346baff`، master پس از v1.7.22) |
-| `overlay/` | ۶۸ فایل نهایی لایه (۱۵ فایل جدید + ۵۳ فایل دست‌خورده)، شامل ۵ فونت وزیرمتن |
-| `patch/` | همان ۵۳ تغییر به‌صورت patch، به‌همراه فهرست فایل‌ها |
+| `overlay/` | ۶۹ فایل نهایی لایه (۱۴ فایل جدید + ۵۵ فایل دست‌خورده)، شامل ۵ فونت وزیرمتن |
+| `patch/` | همان ۵۵ تغییر به‌صورت patch، به‌همراه فهرست فایل‌ها |
 | `LICENSE.txt` | مجوز `grist-core` (Apache-2.0)؛ مجوز فونت‌ها در `overlay/static/fonts/vazirmatn/LICENSE` است |
 
 `scripts/apply-persian.js` این عکس را روی submodule `core` اعمال می‌کند. ترتیب کار:
 
 1. بررسی اینکه `core` دقیقاً روی commit ثبت‌شده در دسکتاپ است و فایل‌های مربوطه تمیزند.
-2. `git apply` روی `patch/fa-modified.patch` و کپی ۱۵ فایل جدید از `overlay/`
+2. `git apply` روی `patch/fa-modified.patch` و کپی ۱۴ فایل جدید از `overlay/`
    (از جمله فونت‌های woff2).
 3. افزودن قلاب‌های مخصوص دسکتاپ: زبان پیش‌فرض `fa` داخل Electron و قرار دادن
    `"Vazirmatn"` در ابتدای دو پشتهٔ فونت تم.

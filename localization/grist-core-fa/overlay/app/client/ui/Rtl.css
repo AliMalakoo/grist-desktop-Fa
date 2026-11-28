@@ -206,15 +206,30 @@ html[dir="rtl"] .gridview_data_row_num .menu_toggle {
   right: auto;
 }
 
-/* The per-row record-card button pins to the flow-start edge of the gutter (right in RTL),
-   mirroring the physical left: 2px in GridView.css. */
-html[dir="rtl"] .record_card_toggle {
-  left: auto;
-  right: 2px;
-}
 html[dir="rtl"] .gridview_data_corner_overlay .menu_toggle {
   left: auto;
   right: max(4px, calc(var(--row-num-width) - 18px));
+}
+
+/* The autocomplete lists that open under a cell (reference, reference list, choice): popweasel's
+   cssMenu hard-codes text-align: left, which survives the RTL flip, so these get it back. */
+html[dir="rtl"] .test-autocomplete {
+  direction: rtl;
+  text-align: right;
+}
+
+/* The top breadcrumb: gap between the workspace link («خانه») and the home icon to its right.
+   The link only carries an inline-start margin (its gap on the trailing side), so this adds the
+   gap on the icon side in RTL. */
+html[dir="rtl"] .test-bc-workspace {
+  margin-right: 3px;
+}
+
+/* The right-side tools panel (Raw data, Document history, ...): 3px between an entry's icon and
+   its label. The entries size the gap with --page-icon-margin (8px default); the icon uses
+   margin-inline-end so this lands between the icon and the label in RTL. */
+html[dir="rtl"] [aria-labelledby="grist-tools-heading"] {
+  --page-icon-margin: 3px;
 }
 
 /* The invalid-data badge hangs over the first column, like in LTR but on the mirrored side. */

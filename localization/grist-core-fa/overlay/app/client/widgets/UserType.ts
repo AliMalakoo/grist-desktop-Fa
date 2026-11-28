@@ -13,7 +13,7 @@ export const typeDefs: any = {
         editCons: "TextEditor",
         icon: "FieldTextbox",
         options: {
-          alignment: "left",
+          alignment: "right",
           wrap: undefined,
         },
       },
@@ -29,7 +29,7 @@ export const typeDefs: any = {
         editCons: "TextEditor",
         icon: "FieldTextbox",
         options: {
-          alignment: "left",
+          alignment: "right",
           wrap: undefined,
         },
       },
@@ -38,7 +38,7 @@ export const typeDefs: any = {
         editCons: "TextEditor",
         icon: "FieldMarkdown",
         options: {
-          alignment: "left",
+          alignment: "right",
           wrap: undefined,
         },
       },
@@ -47,7 +47,7 @@ export const typeDefs: any = {
         editCons: "HyperLinkEditor",
         icon: "FieldLink",
         options: {
-          alignment: "left",
+          alignment: "right",
           wrap: undefined,
         },
       },
@@ -63,7 +63,7 @@ export const typeDefs: any = {
         editCons: "NumericEditor",
         icon: "FieldTextbox",
         options: {
-          alignment: "right",
+          alignment: "center",
           wrap: undefined,
           decimals: undefined,
           maxDecimals: undefined,
@@ -77,7 +77,7 @@ export const typeDefs: any = {
         editCons: "NumericEditor",
         icon: "FieldSpinner",
         options: {
-          alignment: "right",
+          alignment: "center",
           wrap: undefined,
           decimals: undefined,
           maxDecimals: undefined,
@@ -99,7 +99,7 @@ export const typeDefs: any = {
         icon: "FieldTextbox",
         options: {
           decimals: 0,
-          alignment: "right",
+          alignment: "center",
           wrap: undefined,
           maxDecimals: undefined,
           numMode: undefined,
@@ -113,7 +113,7 @@ export const typeDefs: any = {
         icon: "FieldSpinner",
         options: {
           decimals: 0,
-          alignment: "right",
+          alignment: "center",
           wrap: undefined,
           maxDecimals: undefined,
           numMode: undefined,
@@ -164,7 +164,7 @@ export const typeDefs: any = {
         options: {
           dateFormat: "YYYY-MM-DD",
           isCustomDateFormat: false,
-          alignment: "left",
+          alignment: "center",
           // null means "follow the document language"; true/false pin the calendar for this column.
           jalali: null,
         },
@@ -185,7 +185,7 @@ export const typeDefs: any = {
           timeFormat: "h:mma",
           isCustomDateFormat: false,
           isCustomTimeFormat: false,
-          alignment: "left",
+          alignment: "center",
           jalali: null,               // See the Date widget above.
         },
       },
@@ -201,7 +201,7 @@ export const typeDefs: any = {
         editCons: "ChoiceEditor",
         icon: "FieldTextbox",
         options: {
-          alignment: "left",
+          alignment: "right",
           wrap: undefined,
           choices: undefined,
           choiceOptions: undefined,
@@ -219,7 +219,7 @@ export const typeDefs: any = {
         editCons: "ChoiceListEditor",
         icon: "FieldTextbox",
         options: {
-          alignment: "left",
+          alignment: "right",
           wrap: undefined,
           choices: undefined,
           choiceOptions: undefined,

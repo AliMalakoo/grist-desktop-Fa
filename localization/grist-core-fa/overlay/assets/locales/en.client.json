@@ -1189,6 +1189,7 @@
         "WIDGET DESCRIPTION": "WIDGET DESCRIPTION"
     },
     "breadcrumbs": {
+    "Home": "Home",
         "You may make edits, but they will create a new copy and will\nnot affect the original document.": "You may make edits, but they will create a new copy and will\nnot affect the original document.",
         "fiddle": "fiddle",
         "override": "override",
@@ -1658,7 +1659,6 @@
     },
     "GridView": {
         "Click to insert": "Click to insert",
-    "View record as card": "View record as card",
         "ID": "ID",
         "row {{rowNum}} {{colName}}": "row {{rowNum}} {{colName}}",
         "row {{rowNum}} {{colName}} (new row)": "row {{rowNum}} {{colName}} (new row)"

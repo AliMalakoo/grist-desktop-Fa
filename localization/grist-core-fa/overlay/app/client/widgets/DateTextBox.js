@@ -90,12 +90,12 @@ DateTextBox.prototype.buildJalaliConfigDom = function() {
     cssLabel(t("Calendar")),
     cssRow(dom(
       kf.checkbox(this.jalaliToggle, { disabled },
-        dom("span.jjp-toggle-label", kd.computed(() => this.jalaliEffective() ?
+        dom("span.jjp-toggle-label", kd.text(() => this.jalaliEffective() ?
           t("Jalali (Persian) calendar") : t("Gregorian calendar"))),
       ),
       dom.testId("Widget_dateJalali"),
     )),
-    cssRow(dom("span.jjp-toggle-hint", kd.computed(() =>
+    cssRow(dom("span.jjp-toggle-hint", kd.text(() =>
       (this.jalali() === null || this.jalali() === undefined) ?
       t("Follows the document language. Dates are always stored as real dates; only how they are " +
         "shown and typed changes.") :

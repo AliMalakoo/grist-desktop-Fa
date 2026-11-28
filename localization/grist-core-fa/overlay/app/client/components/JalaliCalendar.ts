@@ -129,6 +129,12 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
   private _readOnly: boolean;
   private _allDayOnly: boolean = false;
 
+  // Drag-to-create state for the month view: the day (local-midnight ms) the drag started on
+  // and the day under the pointer last. Null outside a drag.
+  private _dragAnchorMs: number | null = null;
+  private _dragCurrentMs: number | null = null;
+  private _dragCleanup: (() => void) | null = null;
+
   // The events the renderer has drawn, keyed by row id. Everything the widget paints comes from
   // this map; it owns no other copy of the data.
   private _events = new Map<number, EventObject>();
@@ -162,9 +168,11 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     // belong one level up.
     this._root.addEventListener("click", (ev) => this._onClick(ev));
     this._root.addEventListener("dblclick", (ev) => this._onDoubleClick(ev));
+    this._root.addEventListener("mousedown", (ev) => this._onMouseDown(ev));
 
     this.onDispose(() => {
       this._closePopover();
+      this._cancelDrag();
       this._root.remove();
       this._container.classList.remove("jcal");
       this._container.removeAttribute("dir");
@@ -197,6 +205,7 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
   }
 
   public render() {
+    this._cancelDrag();
     this._closePopover();
     this._titleDom.textContent = this._titleText();
     if (this._view === "month") {
@@ -510,6 +519,89 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     return out;
   }
 
+  // Drag on empty month cells to create an all-day event spanning them, the way the Gregorian
+  // engine's grid selection does: the earlier day becomes the start and the later day the end.
+  // The month grid rebuilds on every render, so this is one delegated listener, with the move and
+  // release listeners registered on the document for the stretch of the drag.
+  private _onMouseDown(ev: MouseEvent) {
+    if (this._view !== "month" || this._readOnly || ev.button !== 0) { return; }
+    const target = ev.target as HTMLElement;
+    if (target.closest("[data-event-id], .jcal_more, button, input, a")) { return; }
+    const cell = target.closest<HTMLElement>(".jcal_cell[data-date]");
+    const dayMs = cell ? dataDateToMs(cell.getAttribute("data-date")) : null;
+    if (dayMs === null) { return; }
+    // Keep the browser from starting a text selection or stealing focus mid-drag.
+    ev.preventDefault();
+    this._dragAnchorMs = dayMs;
+    this._dragCurrentMs = dayMs;
+    this._applyDragSelection();
+
+    const onMove = (moveEv: MouseEvent) => {
+      const elem = document.elementFromPoint(moveEv.clientX, moveEv.clientY);
+      const dayCell = (elem as HTMLElement | null)?.closest?.<HTMLElement>(".jcal_cell[data-date]");
+      const ms = dayCell ? dataDateToMs(dayCell.getAttribute("data-date")) : null;
+      if (ms !== null && ms !== this._dragCurrentMs) {
+        this._dragCurrentMs = ms;
+        this._applyDragSelection();
+      }
+    };
+    const onKey = (keyEv: KeyboardEvent) => {
+      if (keyEv.key === "Escape") { keyEv.stopPropagation(); this._cancelDrag(); }
+    };
+    const onUp = () => { this._finishDrag(); };
+    document.addEventListener("mousemove", onMove, true);
+    document.addEventListener("mouseup", onUp, true);
+    document.addEventListener("keydown", onKey, true);
+    this._dragCleanup = () => {
+      document.removeEventListener("mousemove", onMove, true);
+      document.removeEventListener("mouseup", onUp, true);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }
+
+  private _dragBounds(): { fromMs: number; toMs: number } | null {
+    if (this._dragAnchorMs === null || this._dragCurrentMs === null) { return null; }
+    return { fromMs: Math.min(this._dragAnchorMs, this._dragCurrentMs),
+             toMs: Math.max(this._dragAnchorMs, this._dragCurrentMs) };
+  }
+
+  private _applyDragSelection() {
+    const bounds = this._dragBounds();
+    if (!bounds) { return; }
+    this._root.querySelectorAll<HTMLElement>(".jcal_cell[data-date]").forEach((el) => {
+      const ms = dataDateToMs(el.getAttribute("data-date"));
+      el.classList.toggle("jcal_cell_selecting",
+        ms !== null && ms >= bounds.fromMs && ms <= bounds.toMs);
+    });
+  }
+
+  private _cancelDrag() {
+    this._dragCleanup?.();
+    this._dragCleanup = null;
+    this._dragAnchorMs = null;
+    this._dragCurrentMs = null;
+    this._root.querySelectorAll(".jcal_cell_selecting").forEach((el) => el.classList.remove("jcal_cell_selecting"));
+  }
+
+  private _finishDrag() {
+    const bounds = this._dragBounds();
+    this._cancelDrag();
+    if (!bounds) { return; }
+    const isAllDay = true;
+    const start = new Date(bounds.fromMs);
+    const end = new Date(bounds.toMs);
+    this._host.onCreate(this.tzDate(start), this.tzDate(end), isAllDay)
+      .then((rowId) => {
+        if (rowId) {
+          this._host.onSelect(rowId);
+          // Open the Record Card on the new row, the way a completed grid selection does on the
+          // Gregorian engine, so the user can fill in the details.
+          this._host.onOpen(rowId);
+        }
+      })
+      .catch((err) => reportError(err as Error));
+  }
+
   private _onClick(ev: MouseEvent) {
     const target = ev.target as HTMLElement;
     const chip = target.closest<HTMLElement>("[data-event-id]");
@@ -551,6 +643,15 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
 // "YYYY-M-D", local — matches the format dayKey and the hidden-counts map use.
 function dataDate(d: Date): string {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+// Parses the same "YYYY-M-D" back into a local-midnight timestamp, or null when it doesn't parse.
+function dataDateToMs(attr: string | null): number | null {
+  const match = attr && attr.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (!match) { return null; }
+  const [, y, m, d] = match;
+  const ms = new Date(Number(y), Number(m) - 1, Number(d)).getTime();
+  return Number.isFinite(ms) ? ms : null;
 }
 
 function moveJalaliMonth(anchor: Date, months: number): Date {
@@ -644,6 +745,10 @@ const cssJcalRoot = styled("div.jcal_root", `
   & .jcal_cell_today {
     border-color: ${theme.controlPrimaryBg};
     box-shadow: inset 0 0 0 1px ${theme.controlPrimaryBg};
+  }
+  /* Dragging across cells to create an event: the cells in the range are tinted. */
+  & .jcal_cell_selecting {
+    background-color: ${theme.selection};
   }
   & .jcal_daynum {
     display: flex;

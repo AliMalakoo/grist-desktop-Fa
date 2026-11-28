@@ -68,8 +68,13 @@ export class JalaliDatePicker extends Disposable {
   public getDom(): HTMLElement {
     return cssPicker(
       // The calendar lives inside the cell editor's popup; without this, a click on it would be
-      // an "outside" click and the editor would close before the click lands.
-      dom.on("mousedown", (e) => e.stopPropagation()),
+      // an "outside" click and the editor would close before the click lands. preventDefault on
+      // mousedown keeps the text input from losing focus (so the grid doesn't commit the editor
+      // before the picked value lands in it), except on the year field, which needs the focus.
+      dom.on("mousedown", (e) => {
+        e.stopPropagation();
+        if (!(e.target as HTMLElement).closest("input")) { e.preventDefault(); }
+      }),
       dom.on("click", (e) => e.stopPropagation()),
       dom.on("dblclick", (e) => e.stopPropagation()),
       dom.onKeyDown({

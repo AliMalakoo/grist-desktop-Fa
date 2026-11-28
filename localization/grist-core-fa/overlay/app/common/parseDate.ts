@@ -172,6 +172,7 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
  */
 export function parseDateStrict(
   date: string, dateFormat: string | null, results?: Set<number>, timezone: string = "UTC",
+  jalali?: boolean,
 ): number | undefined {
   if (!date) {
     return;
@@ -183,7 +184,7 @@ export function parseDateStrict(
   }
   // A Jalali input (e.g. "۱۴۰۵/۰۹/۰۶") is rewritten as the Gregorian date it names, and from
   // there on it is parsed like any other.
-  const jalaliDate = fromJalali(date, dateFormat || undefined);
+  const jalaliDate = fromJalali(date, dateFormat || undefined, jalali);
   const input = (jalaliDate === null) ? date : jalaliDate;
   const format = (jalaliDate === null) ? (dateFormat || "YYYY-MM-DD") : "YYYY-MM-DD";
   const dateFormats = [..._buildVariations(format, input), ...UNAMBIGUOUS_FORMATS];
@@ -210,7 +211,7 @@ export function parseDateTime(dateTime: string, options: ParseOptions): number |
   const dateFormat = options.dateFormat || "YYYY-MM-DD";
   const timezone = options.timezone || "UTC";
 
-  const dateOnly = parseDateStrict(dateTime, dateFormat, undefined, timezone);
+  const dateOnly = parseDateStrict(dateTime, dateFormat, undefined, timezone, options.jalali);
   if (dateOnly) {
     return dateOnly;
   }
@@ -228,7 +229,9 @@ export function parseDateTime(dateTime: string, options: ParseOptions): number |
   }
 
   dateTime = parsedTime.remaining;
-  const date = parseDateStrict(dateTime, dateFormat);
+  // Note: upstream deliberately parses the date part against UTC here, to keep dateString stable
+  // regardless of `timezone`; only the Jalali flag is new.
+  const date = parseDateStrict(dateTime, dateFormat, undefined, "UTC", options.jalali);
 
   if (!date) {
     return;

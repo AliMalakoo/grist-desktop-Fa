@@ -66,6 +66,12 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.6.0" date="2026-11-28">
+      <description>
+        <p>Updates the Persian layer to grist-core-fa 2e70966: eight RTL and Jalali fixes, including date saving, jalali parsing, reference dropdown order, card view alignment, and multi-day range creation in the calendar</p>
+        <p>Removes the record-card row button and the community edition footer banner</p>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-11-28">
       <description>
         <p>Updates the Persian layer to grist-core-fa be6d547: Jalali calendar view, right-to-left grid layout, Jalali literals in the Python sandbox, and bundled Vazirmatn fonts</p>
