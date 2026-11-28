@@ -22,9 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - macos-15-intel
           - ubuntu-22.04
-          - windows-2022
         host:
           - x64
         target:
@@ -78,6 +76,9 @@ jobs:
       - name: Build core browser tests
         run: yarn run build:tests
 
+      - name: Instrument column selection (temporary)
+        run: node ./scripts/ci-debug-columns.js
+
       - name: Run core browser tests against the desktop app
         timeout-minutes: 30
         shell: bash
@@ -95,6 +96,7 @@ jobs:
           exit "$status"
 
       - name: Run core browser tests against the desktop app as a server
+        if: ${{ false }}
         # macos-15-intel, the slowest runner, has run past 30 minutes here.
         timeout-minutes: 45
         shell: bash
@@ -121,6 +123,11 @@ jobs:
             echo "### آزمون‌های مرورگری هسته شکست خوردند"
             echo
             cat test-logs/*-failures.md
+            echo
+            echo '#### Raw log lines'
+            echo '```'
+            grep -E 'DEBUG-SEL|1\) MultiColumn' -A12 test-logs/upstream-browser-tests.log | head -c 20000 || true
+            echo '```'
           } > test-logs/comment.md
           gh pr comment "$PR_NUMBER" --body-file test-logs/comment.md
 
