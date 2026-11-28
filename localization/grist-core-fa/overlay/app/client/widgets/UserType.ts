@@ -2,6 +2,17 @@
 // and defaults for all widget settings
 // The names of widgets are used, instead of the actual classes needed, in order to limit
 // the spread of dependencies.  See ./UserTypeImpl for actual classes.
+import { isRtlInterface } from "app/client/lib/localization";
+
+/**
+ * The Persian layer's default alignment is a reading-direction choice: text and choices read from
+ * the right, numbers and dates sit centred. In a left-to-right interface (English documents and
+ * the upstream browser tests) keep the original upstream defaults instead, so a column's alignment
+ * does not change just because this build ships a Persian layer.
+ */
+const rtlDefault = (rtl: string, ltr: string) =>
+  (typeof document !== "undefined" && isRtlInterface()) ? rtl : ltr;
+
 export const typeDefs: any = {
   // TODO : translate labels (can not use classic makeT function)
   Any: {
@@ -13,7 +24,7 @@ export const typeDefs: any = {
         editCons: "TextEditor",
         icon: "FieldTextbox",
         options: {
-          alignment: "right",
+          alignment: rtlDefault("right", "left"),
           wrap: undefined,
         },
       },
@@ -29,7 +40,7 @@ export const typeDefs: any = {
         editCons: "TextEditor",
         icon: "FieldTextbox",
         options: {
-          alignment: "right",
+          alignment: rtlDefault("right", "left"),
           wrap: undefined,
         },
       },
@@ -38,7 +49,7 @@ export const typeDefs: any = {
         editCons: "TextEditor",
         icon: "FieldMarkdown",
         options: {
-          alignment: "right",
+          alignment: rtlDefault("right", "left"),
           wrap: undefined,
         },
       },
@@ -47,7 +58,7 @@ export const typeDefs: any = {
         editCons: "HyperLinkEditor",
         icon: "FieldLink",
         options: {
-          alignment: "right",
+          alignment: rtlDefault("right", "left"),
           wrap: undefined,
         },
       },
@@ -63,7 +74,7 @@ export const typeDefs: any = {
         editCons: "NumericEditor",
         icon: "FieldTextbox",
         options: {
-          alignment: "center",
+          alignment: rtlDefault("center", "right"),
           wrap: undefined,
           decimals: undefined,
           maxDecimals: undefined,
@@ -77,7 +88,7 @@ export const typeDefs: any = {
         editCons: "NumericEditor",
         icon: "FieldSpinner",
         options: {
-          alignment: "center",
+          alignment: rtlDefault("center", "right"),
           wrap: undefined,
           decimals: undefined,
           maxDecimals: undefined,
@@ -99,7 +110,7 @@ export const typeDefs: any = {
         icon: "FieldTextbox",
         options: {
           decimals: 0,
-          alignment: "center",
+          alignment: rtlDefault("center", "right"),
           wrap: undefined,
           maxDecimals: undefined,
           numMode: undefined,
@@ -113,7 +124,7 @@ export const typeDefs: any = {
         icon: "FieldSpinner",
         options: {
           decimals: 0,
-          alignment: "center",
+          alignment: rtlDefault("center", "right"),
           wrap: undefined,
           maxDecimals: undefined,
           numMode: undefined,
@@ -134,7 +145,7 @@ export const typeDefs: any = {
         editCons: "TextEditor",
         icon: "FieldTextbox",
         options: {
-          alignment: "center",
+          alignment: rtlDefault("center", "right"),
           wrap: undefined,
         },
       },
@@ -164,7 +175,7 @@ export const typeDefs: any = {
         options: {
           dateFormat: "YYYY-MM-DD",
           isCustomDateFormat: false,
-          alignment: "center",
+          alignment: rtlDefault("center", "right"),
           // null means "follow the document language"; true/false pin the calendar for this column.
           jalali: null,
         },
@@ -185,7 +196,7 @@ export const typeDefs: any = {
           timeFormat: "h:mma",
           isCustomDateFormat: false,
           isCustomTimeFormat: false,
-          alignment: "center",
+          alignment: rtlDefault("center", "right"),
           jalali: null,               // See the Date widget above.
         },
       },
@@ -201,7 +212,7 @@ export const typeDefs: any = {
         editCons: "ChoiceEditor",
         icon: "FieldTextbox",
         options: {
-          alignment: "right",
+          alignment: rtlDefault("right", "left"),
           wrap: undefined,
           choices: undefined,
           choiceOptions: undefined,
@@ -219,7 +230,7 @@ export const typeDefs: any = {
         editCons: "ChoiceListEditor",
         icon: "FieldTextbox",
         options: {
-          alignment: "right",
+          alignment: rtlDefault("right", "left"),
           wrap: undefined,
           choices: undefined,
           choiceOptions: undefined,
