@@ -126,7 +126,7 @@ jobs:
             echo
             echo '#### Raw log lines'
             echo '```'
-            grep -E 'DEBUG-SEL|DEBUG-SEL-ERR' test-logs/upstream-browser-tests.log | head -c 30000 || true
+            grep -E 'DEBUG-SEL|DEBUG-SEL-ERR|DEBUG-PANEL' test-logs/upstream-browser-tests.log | head -c 30000 || true
             echo '```'
           } > test-logs/comment.md
           gh pr comment "$PR_NUMBER" --body-file test-logs/comment.md
