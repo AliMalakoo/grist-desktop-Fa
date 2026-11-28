@@ -953,44 +953,42 @@ index ae177c6a8..1c101aa2b 100644
    return ctl;
  }
 diff --git a/app/client/models/ColumnACIndexes.ts b/app/client/models/ColumnACIndexes.ts
-index 56d833a0e..20e28cfbb 100644
+index 56d833a0e..b0ac50f0b 100644
 --- a/app/client/models/ColumnACIndexes.ts
 +++ b/app/client/models/ColumnACIndexes.ts
-@@ -12,7 +12,7 @@ import { ACIndex, ACIndexImpl, normalizeText } from "app/client/lib/ACIndex";
+@@ -9,6 +9,7 @@
+  * It is currently used for auto-complete in the ReferenceEditor and ReferenceListEditor widgets.
+  */
+ import { ACIndex, ACIndexImpl, normalizeText } from "app/client/lib/ACIndex";
++import { isRtlInterface } from "app/client/lib/localization";
  import { ColumnCache } from "app/client/models/ColumnCache";
  import { UserError } from "app/client/models/errors";
  import { TableData } from "app/client/models/TableData";
--import { localeCompare, nativeCompare } from "app/common/gutil";
-+import { nativeCompare } from "app/common/gutil";
- import { BaseFormatter } from "app/common/ValueFormatter";
- 
- export interface ICellItem {
-@@ -52,14 +52,17 @@ export class ColumnACIndexes {
+@@ -52,8 +53,22 @@ export class ColumnACIndexes {
          const cleanText = normalizeText(text);
          return { rowId, text, cleanText };
        })
 -      .filter(item => filter?.(item) ?? true)
 -      .sort(itemCompare);
 +      .filter(item => filter?.(item) ?? true);
-+    // Keep the order rows appear in the source table (its manualSort column), rather than
-+    // sorting alphabetically: a Reference dropdown shows the choices in table order.
-+    const manualSortCol = this._tableData.getColValues("manualSort");
-+    const sortKey = new Map<number, number>();
-+    rowIds.forEach((rowId, i) => {
-+      const key = manualSortCol?.[i];
-+      sortKey.set(rowId, typeof key === "number" ? key : Number.POSITIVE_INFINITY);
-+    });
-+    items.sort((a, b) => (sortKey.get(a.rowId as number) ?? 0) - (sortKey.get(b.rowId as number) ?? 0) ||
-+      nativeCompare(a.rowId as number, b.rowId as number));
++    if (isRtlInterface()) {
++      // In a right-to-left interface a Reference dropdown shows the choices in the order the
++      // rows appear in the source table (its manualSort column), rather than alphabetically.
++      const manualSortCol = this._tableData.getColValues("manualSort");
++      const sortKey = new Map<number, number>();
++      rowIds.forEach((rowId, i) => {
++        const key = manualSortCol?.[i];
++        sortKey.set(rowId, typeof key === "number" ? key : Number.POSITIVE_INFINITY);
++      });
++      items.sort((a, b) => (sortKey.get(a.rowId as number) ?? 0) - (sortKey.get(b.rowId as number) ?? 0) ||
++        nativeCompare(a.rowId as number, b.rowId as number));
++    } else {
++      // A left-to-right interface keeps the upstream best-match (alphabetical) order.
++      items.sort(itemCompare);
++    }
      return new ACIndexImpl(items);
    }
  }
--
--function itemCompare(a: ICellItem, b: ICellItem) {
--  return localeCompare(a.cleanText, b.cleanText) ||
--    localeCompare(a.text, b.text) ||
--    nativeCompare(a.rowId, b.rowId);
--}
 diff --git a/app/client/models/DocModel.ts b/app/client/models/DocModel.ts
 index 3ac935d0d..bece6a72b 100644
 --- a/app/client/models/DocModel.ts

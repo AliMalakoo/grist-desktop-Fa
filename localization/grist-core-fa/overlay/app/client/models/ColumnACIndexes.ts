@@ -9,10 +9,11 @@
  * It is currently used for auto-complete in the ReferenceEditor and ReferenceListEditor widgets.
  */
 import { ACIndex, ACIndexImpl, normalizeText } from "app/client/lib/ACIndex";
+import { isRtlInterface } from "app/client/lib/localization";
 import { ColumnCache } from "app/client/models/ColumnCache";
 import { UserError } from "app/client/models/errors";
 import { TableData } from "app/client/models/TableData";
-import { nativeCompare } from "app/common/gutil";
+import { localeCompare, nativeCompare } from "app/common/gutil";
 import { BaseFormatter } from "app/common/ValueFormatter";
 
 export interface ICellItem {
@@ -53,16 +54,27 @@ export class ColumnACIndexes {
         return { rowId, text, cleanText };
       })
       .filter(item => filter?.(item) ?? true);
-    // Keep the order rows appear in the source table (its manualSort column), rather than
-    // sorting alphabetically: a Reference dropdown shows the choices in table order.
-    const manualSortCol = this._tableData.getColValues("manualSort");
-    const sortKey = new Map<number, number>();
-    rowIds.forEach((rowId, i) => {
-      const key = manualSortCol?.[i];
-      sortKey.set(rowId, typeof key === "number" ? key : Number.POSITIVE_INFINITY);
-    });
-    items.sort((a, b) => (sortKey.get(a.rowId as number) ?? 0) - (sortKey.get(b.rowId as number) ?? 0) ||
-      nativeCompare(a.rowId as number, b.rowId as number));
+    if (isRtlInterface()) {
+      // In a right-to-left interface a Reference dropdown shows the choices in the order the
+      // rows appear in the source table (its manualSort column), rather than alphabetically.
+      const manualSortCol = this._tableData.getColValues("manualSort");
+      const sortKey = new Map<number, number>();
+      rowIds.forEach((rowId, i) => {
+        const key = manualSortCol?.[i];
+        sortKey.set(rowId, typeof key === "number" ? key : Number.POSITIVE_INFINITY);
+      });
+      items.sort((a, b) => (sortKey.get(a.rowId as number) ?? 0) - (sortKey.get(b.rowId as number) ?? 0) ||
+        nativeCompare(a.rowId as number, b.rowId as number));
+    } else {
+      // A left-to-right interface keeps the upstream best-match (alphabetical) order.
+      items.sort(itemCompare);
+    }
     return new ACIndexImpl(items);
   }
+}
+
+function itemCompare(a: ICellItem, b: ICellItem) {
+  return localeCompare(a.cleanText, b.cleanText) ||
+    localeCompare(a.text, b.text) ||
+    nativeCompare(a.rowId, b.rowId);
 }
