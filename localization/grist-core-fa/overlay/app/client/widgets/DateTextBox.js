@@ -97,9 +97,9 @@ DateTextBox.prototype.buildJalaliConfigDom = function() {
     )),
     cssRow(dom("span.jjp-toggle-hint", kd.text(() =>
       (this.jalali() === null || this.jalali() === undefined) ?
-      t("Follows the document language. Dates are always stored as real dates; only how they are " +
+        t("Follows the document language. Dates are always stored as real dates; only how they are " +
         "shown and typed changes.") :
-      t("Set for this column only; it overrides the document language.")))
+        t("Set for this column only; it overrides the document language.")))
     )
   );
 };

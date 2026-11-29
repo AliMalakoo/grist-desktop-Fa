@@ -1,7 +1,7 @@
 import { FocusLayer } from "app/client/lib/FocusLayer";
-import { rtlPlacement } from "app/client/lib/rtlPlacement";
 import { enableTabTrap, kbFocusHighlighterClass, lockFocusUntilRemoved } from "app/client/lib/focusUtils";
 import { makeT } from "app/client/lib/localization";
+import { rtlPlacement } from "app/client/lib/rtlPlacement";
 import { reportError } from "app/client/models/errors";
 import { cssInput } from "app/client/ui/cssInput";
 import { prepareForTransition, TransitionWatcher } from "app/client/ui/transitions";

@@ -37,8 +37,8 @@ export function rtlPlacement<P extends string | undefined>(placement: P): P {
   const flippedSub = sub === undefined ?
     "" :
     sub === "start" ? "-end" :
-    sub === "end" ? "-start" :
-    `-${sub}`;
+      sub === "end" ? "-start" :
+        `-${sub}`;
   return (flippedMain + flippedSub) as P;
 }
 

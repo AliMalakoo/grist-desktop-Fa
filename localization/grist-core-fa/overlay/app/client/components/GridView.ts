@@ -20,6 +20,7 @@ import * as kd from "app/client/lib/koDom";
 import koDomScrolly from "app/client/lib/koDomScrolly";
 import koUtil from "app/client/lib/koUtil";
 import { makeT } from "app/client/lib/localization";
+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { addToSort, sortBy } from "app/client/lib/sortUtil";
 import { PasteData } from "app/client/lib/tableUtil";
 import * as tableUtil from "app/client/lib/tableUtil";
@@ -58,8 +59,6 @@ import * as gutil from "app/common/gutil";
 import { Sort } from "app/common/SortSpec";
 import { CombinedStyle } from "app/common/Styles";
 import { CursorPos, UIRowId } from "app/plugin/GristAPI";
-
-import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 
 import convert from "color-convert";
 import {
@@ -554,8 +553,12 @@ export default class GridView extends BaseView {
     shiftLeft: function() { this._shiftSelect({ step: 1, direction: isRtl() ? "right" : "left" }); },
     ctrlShiftDown: function() { this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: "down" }); },
     ctrlShiftUp: function() { this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: "up" }); },
-    ctrlShiftRight: function() { this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: isRtl() ? "left" : "right" }); },
-    ctrlShiftLeft: function() { this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: isRtl() ? "right" : "left" }); },
+    ctrlShiftRight: function() {
+      this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: isRtl() ? "left" : "right" });
+    },
+    ctrlShiftLeft: function() {
+      this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: isRtl() ? "right" : "left" });
+    },
     fieldEditSave: function() { this.cursor.rowIndex(this.cursor.rowIndex()! + 1); },
     // Re-define editField after fieldEditSave to make it take precedence for the Enter key.
     editField: function(event?: KeyboardEvent) {

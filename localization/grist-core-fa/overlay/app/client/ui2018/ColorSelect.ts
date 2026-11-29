@@ -1,4 +1,5 @@
 import { makeT } from "app/client/lib/localization";
+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { basicButton, primaryButton } from "app/client/ui2018/buttons";
 import { isLight, swatches } from "app/client/ui2018/ColorPalette";
 import { testId, theme, vars } from "app/client/ui2018/cssVars";
@@ -8,8 +9,6 @@ import { icon } from "app/client/ui2018/icons";
 import { gristFloatingMenuClass } from "app/client/ui2018/menus";
 import { cssSelectBtn } from "app/client/ui2018/select";
 import { isValidHex } from "app/common/gutil";
-
-import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 
 import { BindableValue, Computed, Disposable, dom, DomElementArg, Observable, onKeyDown, styled } from "grainjs";
 import { defaultMenuOptions, IOpenController } from "popweasel";

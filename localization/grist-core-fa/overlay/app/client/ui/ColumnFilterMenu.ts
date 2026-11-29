@@ -10,6 +10,7 @@ import { FocusLayer } from "app/client/lib/FocusLayer";
 import { kbFocusHighlighterClass } from "app/client/lib/focusUtils";
 import { makeT } from "app/client/lib/localization";
 import { stripLinks } from "app/client/lib/markdown";
+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { ColumnFilter, NEW_FILTER_JSON } from "app/client/models/ColumnFilter";
 import { ColumnFilterMenuModel, IFilterCount } from "app/client/models/ColumnFilterMenuModel";
 import { ColumnRec, ViewFieldRec } from "app/client/models/DocModel";
@@ -34,7 +35,9 @@ import { ChoiceOptions } from "app/client/widgets/ChoiceTextBox";
 import { choiceToken } from "app/client/widgets/ChoiceToken";
 import { CellValue } from "app/common/DocActions";
 import { IRelativeDateSpec, isEquivalentFilter, isRelativeBound } from "app/common/FilterState";
-import { extractTypeFromColType, isDateLikeType, isList, isNumberType, isRefListType } from "app/common/gristTypes";
+import {
+  extractTypeFromColType, isDateLikeType, isList, isNumberType, isRefListType, isTimeType,
+} from "app/common/gristTypes";
 import { formatRelBounds } from "app/common/RelativeDates";
 import { createFormatter } from "app/common/ValueFormatter";
 import { UIRowId } from "app/plugin/GristAPI";
@@ -42,8 +45,6 @@ import { decodeObject } from "app/plugin/objtypes";
 
 import { Computed, dom, DomArg, DomElementArg, DomElementMethod, IDisposableOwner,
   input, makeTestId, Observable, styled } from "grainjs";
-import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-
 import concat from "lodash/concat";
 import debounce from "lodash/debounce";
 import identity from "lodash/identity";
@@ -100,7 +101,8 @@ export function columnFilterMenu(owner: IDisposableOwner, opts: IFilterMenuOptio
 
   const isAboveLimitObs = Computed.create(owner, use => use(model.valuesBeyondLimit).length > 0);
   const isSearchingObs = Computed.create(owner, use => Boolean(use(searchValueObs)));
-  const showRangeFilter = isNumberType(columnFilter.columnType) || isDateLikeType(columnFilter.columnType);
+  const showRangeFilter = isNumberType(columnFilter.columnType) || isDateLikeType(columnFilter.columnType) ||
+    isTimeType(columnFilter.columnType);
   const isDateFilter = isDateLikeType(columnFilter.columnType);
   const selectedBoundObs = Observable.create<"min" | "max" | null>(owner, null);
   const viewTypeObs = Computed.create<IColumnFilterViewType>(owner,
@@ -698,7 +700,7 @@ export function createFilterMenu(params: ICreateFilterMenuParams) {
   // 0.499 and press enter, the input now shows 50% and there's no way to know what is the actual
   // underlying value. Maybe worse, both 0.499 and 0.495 format to 50% but they can have different
   // effects depending on data. Hence as of writing better to keep it only for Date.
-  const valueFormatter = isDateLikeType(visibleColumnType) ?
+  const valueFormatter = isDateLikeType(visibleColumnType) || isTimeType(visibleColumnType) ?
     (val: any) => colFormatter.formatAny(val) : undefined;
 
   function getFilterFunc(col: ViewFieldRec | ColumnRec, colFilter: ColumnFilterFunc | null) {

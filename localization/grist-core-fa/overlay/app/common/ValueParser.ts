@@ -6,10 +6,12 @@ import * as gristTypes from "app/common/gristTypes";
 import { getReferencedTableId, isFullReferencingType } from "app/common/gristTypes";
 import * as gutil from "app/common/gutil";
 import { safeJsonParse } from "app/common/gutil";
+import { shouldUseJalali } from "app/common/jalali";
 import { NumberFormatOptions } from "app/common/NumberFormat";
 import NumberParse from "app/common/NumberParse";
 import { parseDateStrict, parseDateTime } from "app/common/parseDate";
 import { MetaRowRecord, TableData } from "app/common/TableData";
+import { parseTimeOfDay } from "app/common/timeOfDay";
 import { DateFormatOptions, DateTimeFormatOptions, formatDecoded, FormatOptions } from "app/common/ValueFormatter";
 import { encodeObject } from "app/plugin/objtypes";
 
@@ -51,7 +53,10 @@ export class NumericParser extends ValueParser {
 class DateParser extends ValueParser {
   public parse(value: string): any {
     const opts = this.widgetOpts as DateFormatOptions & { jalali?: boolean };
-    return parseDateStrict(value, opts.dateFormat!, undefined, "UTC", opts.jalali);
+    // The document's own locale is the authority on the calendar, so that pasting dates behaves
+    // like displaying them. A per-column choice still wins when set.
+    const jalali = shouldUseJalali(opts.jalali, this.docSettings?.locale);
+    return parseDateStrict(value, opts.dateFormat!, undefined, "UTC", jalali);
   }
 }
 
@@ -63,7 +68,16 @@ class DateTimeParser extends ValueParser {
   }
 
   public parse(value: string): any {
-    return parseDateTime(value, this.widgetOpts);
+    const jalali = shouldUseJalali(
+      (this.widgetOpts as DateTimeFormatOptions & { jalali?: boolean }).jalali,
+      this.docSettings?.locale);
+    return parseDateTime(value, { ...this.widgetOpts, jalali });
+  }
+}
+
+class TimeParser extends ValueParser {
+  public parse(value: string): any {
+    return parseTimeOfDay(value);
   }
 }
 
@@ -216,6 +230,7 @@ export const valueParserClasses: { [type: string]: typeof ValueParser } = {
   Int: NumericParser,
   Date: DateParser,
   DateTime: DateTimeParser,
+  Time: TimeParser,
   ChoiceList: ChoiceListParser,
   Ref: ReferenceParser,
   RefList: ReferenceListParser,

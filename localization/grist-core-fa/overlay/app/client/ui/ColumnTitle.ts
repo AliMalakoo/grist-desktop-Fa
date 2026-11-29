@@ -3,6 +3,7 @@ import * as commands from "app/client/components/commands";
 import { copyToClipboard } from "app/client/lib/clipboardUtils";
 import { FocusLayer } from "app/client/lib/FocusLayer";
 import { makeT } from "app/client/lib/localization";
+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { setTestState } from "app/client/lib/testState";
 import { ViewFieldRec } from "app/client/models/DocModel";
 import { LIMITED_COLUMN_OPTIONS } from "app/client/ui/FieldConfig";
@@ -13,8 +14,6 @@ import { basicButton, primaryButton, textButton } from "app/client/ui2018/button
 import { theme, vars } from "app/client/ui2018/cssVars";
 import { icon } from "app/client/ui2018/icons";
 import { menuCssClass } from "app/client/ui2018/menus";
-
-import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 
 import { Computed, dom, IKnockoutReadObservable, makeTestId, Observable, styled } from "grainjs";
 import * as ko from "knockout";

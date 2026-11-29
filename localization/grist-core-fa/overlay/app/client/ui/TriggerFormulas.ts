@@ -1,5 +1,6 @@
 import { lockFocusUntilRemoved } from "app/client/lib/focusUtils";
 import { makeT } from "app/client/lib/localization";
+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { reportError } from "app/client/models/errors";
 import { cssRow } from "app/client/ui/RightPanelStyles";
 import { shadowScroll } from "app/client/ui/shadowScroll";
@@ -13,8 +14,6 @@ import { CellValue } from "app/common/DocActions";
 import { isEmptyList, RecalcWhen } from "app/common/gristTypes";
 import { nativeCompare } from "app/common/gutil";
 import { decodeObject, encodeObject } from "app/plugin/objtypes";
-
-import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 
 import { Computed, dom, IDisposableOwner, MultiHolder, Observable, styled } from "grainjs";
 import isEqual from "lodash/isEqual";

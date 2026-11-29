@@ -36,9 +36,9 @@ import { KoSaveableObservable } from "app/client/models/modelUtil";
 import * as rowset from "app/client/models/rowset";
 import { TableData } from "app/client/models/TableData";
 import { isRefListType, RecalcWhen, RefListValue } from "app/common/gristTypes";
-import { setJalaliDocLocale } from "app/common/jalali";
 import { isNonNullish } from "app/common/gutil";
 import { isHiddenTable, isSummaryTable } from "app/common/isHiddenTable";
+import { setJalaliDocLocale } from "app/common/jalali";
 import { canEdit } from "app/common/roles";
 import { RowFilterFunc } from "app/common/RowFilterFunc";
 import { schema, SchemaTypes } from "app/common/schema";
@@ -211,7 +211,7 @@ export class DocModel extends Disposable {
     // behind cell input and pasting. Keep the shared preference in step with the document.
     const docLocale = ko.pureComputed(() => this.docInfoRow.documentSettingsJson()?.locale);
     setJalaliDocLocale(docLocale());
-    this.autoDispose(docLocale.subscribe((locale) => setJalaliDocLocale(locale)));
+    this.autoDispose(docLocale.subscribe(locale => setJalaliDocLocale(locale)));
 
     // An observable array of all tables, sorted by tableId, with no exclusions.
     this.allTables = this.autoDispose(this._createAllTablesArray());

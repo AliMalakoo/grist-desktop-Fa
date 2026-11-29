@@ -6,10 +6,10 @@ import { assert } from "chai";
 describe("sendAppPage", function() {
   describe("getLanguageAttributes", function() {
     // A fake request is enough: the language is already resolved by the time the page is rendered.
-    const req = (language: string) => ({language} as any);
+    const req = (language: string) => ({ language } as any);
 
     it("should mark right-to-left languages, and Persian to use the Jalali calendar", function() {
-      const config = {supportedLngs: ["en", "fa", "ar", "he"]} as any;
+      const config = { supportedLngs: ["en", "fa", "ar", "he"] } as any;
       assert.equal(getLanguageAttributes(req("fa"), config),
         'lang="fa" dir="rtl" data-calendar="jalali"');
       assert.equal(getLanguageAttributes(req("ar"), config), 'lang="ar" dir="rtl"');
@@ -19,14 +19,14 @@ describe("sendAppPage", function() {
     });
 
     it("should reduce a regional variant to the language that is offered", function() {
-      const config = {supportedLngs: ["en", "fa"]} as any;
+      const config = { supportedLngs: ["en", "fa"] } as any;
       assert.equal(getLanguageAttributes(req("fa-IR"), config),
         'lang="fa" dir="rtl" data-calendar="jalali"');
       assert.equal(getLanguageAttributes(req("en-GB"), config), 'lang="en" dir="ltr"');
     });
 
     it("should prefer the user's stored locale over the request's language", function() {
-      const config = {supportedLngs: ["en", "fa"], userLocale: "fa"} as any;
+      const config = { supportedLngs: ["en", "fa"], userLocale: "fa" } as any;
       assert.equal(getLanguageAttributes(req("en"), config),
         'lang="fa" dir="rtl" data-calendar="jalali"');
     });

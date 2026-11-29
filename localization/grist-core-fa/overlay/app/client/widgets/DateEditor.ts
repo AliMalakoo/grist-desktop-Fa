@@ -1,19 +1,19 @@
 import { CommandGroup, createGroup } from "app/client/components/commands";
 import { loadScript } from "app/client/lib/loadScript";
 import { detectCurrentLang } from "app/client/lib/localization";
-import { JalaliPickerOptions, buildJalaliPicker } from "app/client/ui/JalaliDatePicker";
+import { buildJalaliPicker, JalaliPickerOptions } from "app/client/ui/JalaliDatePicker";
 import { FieldOptions } from "app/client/widgets/NewBaseEditor";
 import { NTextEditor } from "app/client/widgets/NTextEditor";
 import { CellValue } from "app/common/DocActions";
 import {
   formatJalaliDatePart,
-  gregorianToJalali,
   formatJalaliMoment,
+  gregorianToJalali,
+  JalaliDate,
   jalaliFormatOptions,
   jalaliWeekdayIndex,
-  JalaliDate,
-  splitDateFormat,
   shouldUseJalali,
+  splitDateFormat,
 } from "app/common/jalali";
 import { parseDate, TWO_DIGIT_YEAR_THRESHOLD } from "app/common/parseDate";
 
@@ -56,7 +56,13 @@ export class DateEditor extends NTextEditor {
 
     // Update moment format string to represent a date unambiguously.
     this.safeFormat = makeFullMomentFormat(this._dateFormat || "");
-    this.jalali = shouldUseJalali(this.options.field.widgetOptionsJson.peek().jalali);
+    // A per-column choice (widget option `jalali`) still wins; otherwise the document's locale
+    // decides, the same way the display path reads it. Falling back to the interface language
+    // or a document-wide hint made typed dates parse on the wrong calendar whenever the
+    // document locale was not picked up (e.g. English UI over a Persian document).
+    this.jalali = shouldUseJalali(
+      this.options.field.widgetOptionsJson.peek().jalali,
+      this.options.field.documentSettings?.peek()?.locale);
 
     // Set placeholder to current date(time), unless in read-only mode.
     if (!options.readonly) {
@@ -172,7 +178,7 @@ export class DateEditor extends NTextEditor {
   /** Formats a Jalali date with this column's own format, e.g. "۱۴۰۵-۰۹-۰۶". */
   private _formatJalali(j: JalaliDate): string {
     const weekday = jalaliWeekdayIndex(j.jy, j.jm, j.jd);
-    const {date} = splitDateFormat(this.safeFormat);
+    const { date } = splitDateFormat(this.safeFormat);
     return formatJalaliDatePart(j, weekday, date, jalaliFormatOptions());
   }
 
@@ -185,7 +191,7 @@ export class DateEditor extends NTextEditor {
     }
     const text = this.textInput.value;
     if (!text) { return null; }
-    const timestamp = parseDate(text, {dateFormat: this.safeFormat, timezone: this.timezone, jalali: true});
+    const timestamp = parseDate(text, { dateFormat: this.safeFormat, timezone: this.timezone, jalali: true });
     if (timestamp === null) { return null; }
     const time = moment.tz(timestamp * 1000, this.timezone);
     return gregorianToJalali(time.year(), time.month() + 1, time.date());

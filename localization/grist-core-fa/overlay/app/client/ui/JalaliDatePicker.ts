@@ -12,19 +12,19 @@
  * themselves with the [dir="rtl"] rule in this component's own styles; app/client/ui/Rtl.css
  * carries the rest of the mirroring for the whole interface).
  */
+
+import { IconName } from "app/client/ui2018/IconList";
+import { icon } from "app/client/ui2018/icons";
 import {
-  JalaliDate,
   JALALI_MONTHS_FA,
   JALALI_WEEKDAYS_SHORT_FA,
+  JalaliDate,
   jalaliMonthLength,
   jalaliToday,
   jalaliWeekdayIndex,
   toLatinDigits,
   toPersianDigits,
 } from "app/common/jalali";
-
-import { IconName } from "app/client/ui2018/IconList";
-import { icon } from "app/client/ui2018/icons";
 
 import { Disposable, dom, DomContents, observable, styled } from "grainjs";
 
@@ -62,7 +62,7 @@ export class JalaliDatePicker extends Disposable {
   }
 
   private get _num(): (text: string) => string {
-    return this._options.persianDigits === false ? (t) => t : toPersianDigits;
+    return this._options.persianDigits === false ? t => t : toPersianDigits;
   }
 
   public getDom(): HTMLElement {
@@ -75,8 +75,8 @@ export class JalaliDatePicker extends Disposable {
         e.stopPropagation();
         if (!(e.target as HTMLElement).closest("input")) { e.preventDefault(); }
       }),
-      dom.on("click", (e) => e.stopPropagation()),
-      dom.on("dblclick", (e) => e.stopPropagation()),
+      dom.on("click", e => e.stopPropagation()),
+      dom.on("dblclick", e => e.stopPropagation()),
       dom.onKeyDown({
         Escape: () => this._options.onClose(),
         Enter: () => this._pick(this._view.get()),
@@ -87,7 +87,7 @@ export class JalaliDatePicker extends Disposable {
         PageUp: () => this._shiftMonths(-1),
         PageDown: () => this._shiftMonths(1),
       }),
-      {tabIndex: "-1"},
+      { tabIndex: "-1" },
       this._buildHeader(),
       this._buildWeekdays(),
       dom.domComputed((use) => {
@@ -98,11 +98,11 @@ export class JalaliDatePicker extends Disposable {
         }
       }),
       cssFooter(
-        cssFooterBtn({type: "button"},
+        cssFooterBtn({ type: "button" },
           dom.text("امروز"),
           dom.on("click", () => this._pick(jalaliToday())),
         ),
-        cssFooterBtn(cssFooterBtn.cls("-secondary"), {type: "button"},
+        cssFooterBtn(cssFooterBtn.cls("-secondary"), { type: "button" },
           dom.text("بستن"),
           dom.on("click", () => this._options.onClose()),
         ),
@@ -116,7 +116,7 @@ export class JalaliDatePicker extends Disposable {
   }
 
   private _moveDay(days: number) {
-    let {jy, jm, jd} = this._view.get();
+    let { jy, jm, jd } = this._view.get();
     jd += days;
     while (jd < 1) {
       jm -= 1;
@@ -128,20 +128,20 @@ export class JalaliDatePicker extends Disposable {
       jm += 1;
       if (jm > 12) { jm = 1; jy += 1; }
     }
-    this._view.set({jy, jm, jd});
+    this._view.set({ jy, jm, jd });
   }
 
   private _shiftMonths(count: number) {
     const j = this._view.get();
     const total = j.jy * 12 + (j.jm - 1) + count;
-    this._view.set({jy: Math.floor(total / 12), jm: positiveMod(total, 12) + 1, jd: 1});
+    this._view.set({ jy: Math.floor(total / 12), jm: positiveMod(total, 12) + 1, jd: 1 });
   }
 
   private _buildHeader(): DomContents {
     return cssHeader(
       cssNavBtn("ArrowLeft", "یک سال قبل", () => this._shiftMonths(-12), true),
       cssNavBtn("ArrowLeft", "ماه قبل", () => this._shiftMonths(-1)),
-      cssTitle({type: "button", title: "انتخاب ماه و سال"},
+      cssTitle({ type: "button", title: "انتخاب ماه و سال" },
         dom.text((use) => {
           const j = use(this._view);
           return `${JALALI_MONTHS_FA[j.jm - 1]} ${this._num(String(j.jy))}`;
@@ -159,7 +159,7 @@ export class JalaliDatePicker extends Disposable {
 
   private _buildWeekdays(): DomContents {
     return cssWeekRow(
-      JALALI_WEEKDAYS_SHORT_FA.map((name) => cssWeekDay(name)),
+      JALALI_WEEKDAYS_SHORT_FA.map(name => cssWeekDay(name)),
     );
   }
 
@@ -176,13 +176,13 @@ export class JalaliDatePicker extends Disposable {
           cells.push(cssDaySpacer());
         }
         for (let day = 1; day <= len; day++) {
-          const j: JalaliDate = {jy: view.jy, jm: view.jm, jd: day};
+          const j: JalaliDate = { jy: view.jy, jm: view.jm, jd: day };
           cells.push(
-            cssDay({type: "button"},
+            cssDay({ type: "button" },
               dom.text(this._num(String(day))),
               cssDay.cls("-today", today.jy === j.jy && today.jm === j.jm && today.jd === j.jd),
               cssDay.cls("-selected", Boolean(selected) &&
-                selected!.jy === j.jy && selected!.jm === j.jm && selected!.jd === j.jd),
+              selected!.jy === j.jy && selected!.jm === j.jm && selected!.jd === j.jd),
               dom.on("click", () => this._pick(j)),
             ),
           );
@@ -197,12 +197,12 @@ export class JalaliDatePicker extends Disposable {
     return cssMonthGrid(
       JALALI_MONTHS_FA.map((name, i) => {
         const jm = i + 1;
-        return cssCell({type: "button"},
+        return cssCell({ type: "button" },
           dom.text(name),
           cssCell.cls("-selected", current.jm === jm),
           dom.on("click", () => {
             const j = this._view.get();
-            this._view.set({jy: j.jy, jm, jd: Math.min(j.jd, jalaliMonthLength(j.jy, jm))});
+            this._view.set({ jy: j.jy, jm, jd: Math.min(j.jd, jalaliMonthLength(j.jy, jm)) });
             this._panel.set("days");
           }),
         );
@@ -219,12 +219,12 @@ export class JalaliDatePicker extends Disposable {
       cssYearNav(
         cssNavBtn("ArrowLeft", "سال‌های گذشته", () => this._page.set(this._page.get() - 1)),
         cssYearInput(
-          {type: "text", placeholder: "سال", enterKeyHint: "search"},
+          { type: "text", placeholder: "سال", enterKeyHint: "search" },
           dom.on("keydown", (e) => {
             if (e.key !== "Enter") { return; }
             const value = parseInt(toLatinDigits(String((e.target as HTMLInputElement).value)), 10);
             if (Number.isFinite(value)) {
-              this._view.set({...this._view.get(), jy: value});
+              this._view.set({ ...this._view.get(), jy: value });
               this._panel.set("days");
             }
           }),
@@ -232,18 +232,17 @@ export class JalaliDatePicker extends Disposable {
         cssNavBtn("ArrowRight", "سال‌های آینده", () => this._page.set(this._page.get() + 1)),
       ),
       cssYearGrid(
-        years.map((jy) => cssCell({type: "button"},
+        years.map(jy => cssCell({ type: "button" },
           dom.text(this._num(String(jy))),
           cssCell.cls("-selected", current.jy === jy),
           dom.on("click", () => {
-            this._view.set({...this._view.get(), jy});
+            this._view.set({ ...this._view.get(), jy });
             this._panel.set("days");
           }),
         )),
       ),
     );
   }
-
 }
 
 /**
@@ -261,7 +260,7 @@ export function buildJalaliPicker(options: JalaliPickerOptions): HTMLElement {
 
 function cssNavBtn(iconName: IconName, label: string, onClick: () => void, double?: boolean) {
   return cssNav(cssNav.cls("-double", Boolean(double)),
-    {type: "button", title: label, "aria-label": label},
+    { "type": "button", "title": label, "aria-label": label },
     icon(iconName),
     dom.on("click", onClick),
   );

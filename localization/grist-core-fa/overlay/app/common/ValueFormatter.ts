@@ -6,8 +6,11 @@ import * as gristTypes from "app/common/gristTypes";
 import { getReferencedTableId, isList } from "app/common/gristTypes";
 import * as gutil from "app/common/gutil";
 import { isHiddenTable } from "app/common/isHiddenTable";
-import { buildNumberFormat, NumberFormatOptions } from "app/common/NumberFormat";
 import { formatJalaliMoment, jalaliFormatOptions, shouldUseJalali } from "app/common/jalali";
+import {
+  buildNumberFormat, buildNumericPartFormat, getCurrency, LRI, NumberFormatOptions, PDI, PERSIAN_CURRENCY_SYMBOLS,
+} from "app/common/NumberFormat";
+import { DEFAULT_CLOCK_FORMAT, formatTimeOfDay } from "app/common/timeOfDay";
 import { createParserOrFormatterArguments, ReferenceParsingOptions } from "app/common/ValueParser";
 import { GristObjCode } from "app/plugin/GristData";
 import { decodeObject, GristDateTime } from "app/plugin/objtypes";
@@ -110,10 +113,18 @@ class AnyFormatter extends BaseFormatter {
 export class NumericFormatter extends BaseFormatter {
   private _numFormat: Intl.NumberFormat;
   private _formatter: (val: number) => string;
+  private _persianCurrencySymbol?: string;
 
   constructor(type: string, options: NumberFormatOptions, docSettings: DocumentSettings) {
     super(type, options, docSettings);
-    this._numFormat = buildNumberFormat(options, docSettings);
+    // For IRR/IRT, Intl either misplaces the symbol (before the number, which in a right-to-left
+    // cell lands on the right) or doesn't know the currency at all. We render those ourselves:
+    // the symbol on the LEFT, one space, isolated to read left-to-right.
+    const currency = options.numMode === "currency" ? getCurrency(options, docSettings) : undefined;
+    this._persianCurrencySymbol = currency ? PERSIAN_CURRENCY_SYMBOLS[currency] : undefined;
+    this._numFormat = this._persianCurrencySymbol ?
+      buildNumericPartFormat(options, docSettings) :
+      buildNumberFormat(options, docSettings);
     this._formatter = (options.numSign === "parens") ? this._formatParens : this._formatPlain;
   }
 
@@ -122,20 +133,56 @@ export class NumericFormatter extends BaseFormatter {
   }
 
   public _formatPlain(value: number): string {
-    return this._numFormat.format(value);
+    return this._formatNumber(value);
   }
 
   public _formatParens(value: number): string {
     // Surround positive numbers with spaces to align them visually to parenthesized numbers.
     return (value >= 0) ?
-      ` ${this._numFormat.format(value)} ` :
-      `(${this._numFormat.format(-value)})`;
+      ` ${this._formatNumber(value)} ` :
+      `(${this._formatNumber(-value)})`;
+  }
+
+  private _formatNumber(value: number): string {
+    const formatted = this._numFormat.format(value).replace(/^\u200e/, "");
+    return this._persianCurrencySymbol ?
+      `${LRI}${this._persianCurrencySymbol} ${formatted}${PDI}` :
+      formatted;
   }
 }
 
 class IntFormatter extends NumericFormatter {
   constructor(type: string, opts: FormatOptions, docSettings: DocumentSettings) {
     super(type, { decimals: 0, ...opts }, docSettings);
+  }
+}
+
+/** Widget options a Time column understands. */
+export interface TimeFormatOptions extends FormatOptions {
+  /** The clock format, e.g. "HH:mm". */
+  timeFormat?: string;
+  /** Per-column override of the calendar the document uses; null/absent follows the document. */
+  jalali?: boolean | null;
+}
+
+/**
+ * Formats a Time value (seconds since -- or after -- midnight; may exceed 24h) for display,
+ * e.g. "14:30". Persian documents get Persian digits and ق.ظ/ب.ظ when in a 12-hour format.
+ */
+class TimeFormatter extends BaseFormatter {
+  private _format: string;
+  private _persian: boolean;
+
+  constructor(type: string, widgetOpts: TimeFormatOptions, docSettings: DocumentSettings) {
+    super(type, widgetOpts, docSettings);
+    this._format = widgetOpts.timeFormat || DEFAULT_CLOCK_FORMAT;
+    this._persian = shouldUseJalali(widgetOpts.jalali, this.docSettings?.locale);
+  }
+
+  public format(value: any): string {
+    if (value === null) { return ""; }
+    if (typeof value !== "number") { return formatUnknown(value); }
+    return formatTimeOfDay(value, this._format, this._persian);
   }
 }
 
@@ -178,7 +225,7 @@ class DateFormatter extends BaseFormatter {
     // Documents written in Persian (and columns that ask for it) show dates on the Jalali
     // calendar. The value stored is unchanged -- a Gregorian timestamp -- so this only affects
     // how it is rendered.
-    this._jalali = shouldUseJalali(widgetOpts.jalali, this.docSettings && this.docSettings.locale);
+    this._jalali = shouldUseJalali(widgetOpts.jalali, this.docSettings?.locale);
   }
 
   public format(value: any): string {
@@ -298,6 +345,7 @@ const formatters: { [name: string]: typeof BaseFormatter } = {
   Bool: BoolFormatter,
   Date: DateFormatter,
   DateTime: DateTimeFormatter,
+  Time: TimeFormatter,
   Ref: ReferenceFormatter,
   RefList: ReferenceListFormatter,
   Id: RowIdFormatter,

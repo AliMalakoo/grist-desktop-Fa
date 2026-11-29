@@ -3,8 +3,8 @@
  */
 import { ACItem, ACResults, HighlightFunc } from "app/client/lib/ACIndex";
 import { attachMouseOverOnMove, findAncestorChild } from "app/client/lib/domUtils";
-import { reportError } from "app/client/models/errors";
 import { rtlPlacement } from "app/client/lib/rtlPlacement";
+import { reportError } from "app/client/models/errors";
 import { testId, theme } from "app/client/ui2018/cssVars";
 import { MaybePromise } from "app/plugin/gutil";
 

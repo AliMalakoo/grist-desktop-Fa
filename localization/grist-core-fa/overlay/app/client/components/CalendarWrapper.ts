@@ -45,6 +45,7 @@ export interface CalendarWidget extends Disposable {
   updateEvent(rowId: number, event: EventObject): void;
   deleteEvent(rowId: number): void;
   clearEvents(): void;
+  // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- upstream EventObject resolves to any
   getEvent(rowId: number): EventObject | null | undefined;
   setSelected(rowId: number | null): void;
   setHiddenCounts(hiddenPerDay: Map<string, number>): void;
@@ -468,7 +469,7 @@ export class CalendarWrapper extends Disposable implements CalendarWidget {
     return {
       timegridDisplayPrimaryTime: ({ time }) => formatHourMinute(time, this._timeFormat),
       timegridNowIndicatorLabel: ({ time }) => formatHourMinute(time, this._timeFormat),
-      weekDayName: (model) =>
+      weekDayName: model =>
         `<p><span class="day-name__date">${localizedNumber(model.date)}</span>\u00A0\u00A0` +
         `<span class="day-name__name">${model.dayName}</span></p>`,
       monthGridHeader: (model) => {

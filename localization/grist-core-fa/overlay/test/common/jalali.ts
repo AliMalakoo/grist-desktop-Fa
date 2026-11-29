@@ -9,49 +9,49 @@
  * that is right on Nowruz but wrong in Esfand would pass the anchors and fail the sweep.
  */
 import {
-  gregorianToJalali,
-  jalaliToGregorian,
-  gregorianToJdn,
-  jdnToGregorian,
-  jalaliToJdn,
-  jdnToJalali,
-  isJalaliLeapYear,
-  isConvertibleJalaliYear,
-  jalaliMonthLength,
-  jalaliToUnixDays,
-  unixDaysToJalali,
-  jalaliToUtcSeconds,
-  unixSecondsToJalali,
-  jalaliWeekdayIndex,
-  toLatinDigits,
-  toPersianDigits,
-  jalaliMonthFromName,
-  setJalaliDocLocale,
-  getJalaliDocLocale,
-  isJalaliLocale,
-  shouldUseJalali,
-  splitDateFormat,
+  addJalaliMonths,
+  dateFormatOrder,
+  expandTwoDigitJalaliYear,
   formatJalaliDatePart,
   formatJalaliMoment,
-  jalaliFormatOptions,
-  jalaliDateStringToGregorian,
-  parseJalaliDateString,
-  expandTwoDigitJalaliYear,
-  dateFormatOrder,
-  jalaliToday,
+  getJalaliDocLocale,
+  gregorianToJalali,
+  gregorianToJdn,
+  isConvertibleJalaliYear,
+  isJalaliLeapYear,
+  isJalaliLocale,
   isSameJalaliMonth,
-  addJalaliMonths,
   JALALI_MONTHS_FA,
   JALALI_WEEKDAYS_SHORT_FA,
+  jalaliDateStringToGregorian,
+  jalaliFormatOptions,
+  jalaliMonthFromName,
+  jalaliMonthLength,
+  jalaliToday,
+  jalaliToGregorian,
+  jalaliToJdn,
+  jalaliToUnixDays,
+  jalaliToUtcSeconds,
+  jalaliWeekdayIndex,
+  jdnToGregorian,
+  jdnToJalali,
+  parseJalaliDateString,
+  setJalaliDocLocale,
+  shouldUseJalali,
+  splitDateFormat,
+  toLatinDigits,
+  toPersianDigits,
+  unixDaysToJalali,
+  unixSecondsToJalali,
 } from "app/common/jalali";
-
 import { parseDate, parseDateTime } from "app/common/parseDate";
+
 import { assert } from "chai";
 import moment from "moment-timezone";
 
 /** The date part of a parse result, dropping the "was this guessed?" flags the parser reports. */
-function dates(parsed: {jy: number, jm: number, jd: number} | null) {
-  return parsed && {jy: parsed.jy, jm: parsed.jm, jd: parsed.jd};
+function dates(parsed: { jy: number, jm: number, jd: number } | null) {
+  return parsed && { jy: parsed.jy, jm: parsed.jm, jd: parsed.jd };
 }
 
 /** Days between two Unix-day numbers; used to turn a date pair into a single arithmetic fact. */
@@ -60,23 +60,22 @@ function gregorianDays(gy: number, gm: number, gd: number) {
 }
 
 describe("jalali", function() {
-
   describe("conversion", function() {
     it("should map well-known dates to the Jalali calendar", function() {
-      assert.deepEqual(gregorianToJalali(2026, 11, 27), {jy: 1405, jm: 9, jd: 6});
+      assert.deepEqual(gregorianToJalali(2026, 11, 27), { jy: 1405, jm: 9, jd: 6 });
       // Nowruz 1403, the year of the big Persian-new-year fireworks: 20 March 2024.
-      assert.deepEqual(gregorianToJalali(2024, 3, 20), {jy: 1403, jm: 1, jd: 1});
-      assert.deepEqual(gregorianToJalali(2000, 1, 1), {jy: 1378, jm: 10, jd: 11});
+      assert.deepEqual(gregorianToJalali(2024, 3, 20), { jy: 1403, jm: 1, jd: 1 });
+      assert.deepEqual(gregorianToJalali(2000, 1, 1), { jy: 1378, jm: 10, jd: 11 });
       // The Iranian revolution, as every Persian-language history page dates it.
-      assert.deepEqual(gregorianToJalali(1979, 2, 11), {jy: 1357, jm: 11, jd: 22});
+      assert.deepEqual(gregorianToJalali(1979, 2, 11), { jy: 1357, jm: 11, jd: 22 });
       // The Unix epoch, which is what Grist actually stores.
-      assert.deepEqual(gregorianToJalali(1970, 1, 1), {jy: 1348, jm: 10, jd: 11});
+      assert.deepEqual(gregorianToJalali(1970, 1, 1), { jy: 1348, jm: 10, jd: 11 });
     });
 
     it("should map the other way", function() {
-      assert.deepEqual(jalaliToGregorian(1405, 9, 6), {gy: 2026, gm: 11, gd: 27});
-      assert.deepEqual(jalaliToGregorian(1403, 1, 1), {gy: 2024, gm: 3, gd: 20});
-      assert.deepEqual(jalaliToGregorian(1348, 10, 11), {gy: 1970, gm: 1, gd: 1});
+      assert.deepEqual(jalaliToGregorian(1405, 9, 6), { gy: 2026, gm: 11, gd: 27 });
+      assert.deepEqual(jalaliToGregorian(1403, 1, 1), { gy: 2024, gm: 3, gd: 20 });
+      assert.deepEqual(jalaliToGregorian(1348, 10, 11), { gy: 1970, gm: 1, gd: 1 });
     });
 
     it("should round-trip every day of 1379-1465 (2000-2086)", function() {
@@ -98,7 +97,7 @@ describe("jalali", function() {
     it("should agree with the JDN path", function() {
       for (const [gy, gm, gd] of [[1970, 1, 1], [2026, 11, 27], [2024, 3, 20], [2100, 12, 31]]) {
         const jdn = gregorianToJdn(gy, gm, gd);
-        assert.deepEqual(jdnToGregorian(jdn), {gy, gm, gd}, `${gy}-${gm}-${gd}`);
+        assert.deepEqual(jdnToGregorian(jdn), { gy, gm, gd }, `${gy}-${gm}-${gd}`);
         const j = gregorianToJalali(gy, gm, gd);
         assert.equal(jalaliToJdn(j.jy, j.jm, j.jd), jdn);
         assert.deepEqual(jdnToJalali(jdn), j);
@@ -108,7 +107,7 @@ describe("jalali", function() {
     });
 
     it("should convert to and from Unix days and seconds", function() {
-      const j = {jy: 1405, jm: 9, jd: 6};
+      const j = { jy: 1405, jm: 9, jd: 6 };
       const days = jalaliToUnixDays(j.jy, j.jm, j.jd);
       assert.equal(days, gregorianDays(2026, 11, 27));
       assert.deepEqual(unixDaysToJalali(days), j);
@@ -153,7 +152,7 @@ describe("jalali", function() {
       assert.isTrue(isConvertibleJalaliYear(1405));
       assert.isTrue(isConvertibleJalaliYear(500));
       const j = gregorianToJalali(1121, 3, 21);
-      assert.deepEqual(jalaliToGregorian(j.jy, j.jm, j.jd), {gy: 1121, gm: 3, gd: 21});
+      assert.deepEqual(jalaliToGregorian(j.jy, j.jm, j.jd), { gy: 1121, gm: 3, gd: 21 });
       assert.isFalse(isConvertibleJalaliYear(4000));
       assert.isFalse(isConvertibleJalaliYear(NaN));
     });
@@ -178,18 +177,18 @@ describe("jalali", function() {
   });
 
   describe("formatting", function() {
-    const j = {jy: 1405, jm: 9, jd: 6};
+    const j = { jy: 1405, jm: 9, jd: 6 };
     // A Date cell hands the widget a moment and the column's format; jalaliFormatOptions() says
     // "Persian words, Persian digits", which is what a Persian reader expects.
     const m = moment.utc("2026-11-27");
-    const like = {year: () => m.year(), month: () => m.month(), date: () => m.date(),
-                  format: (f: string) => m.format(f)};
+    const like = { year: () => m.year(), month: () => m.month(), date: () => m.date(),
+      format: (f: string) => m.format(f) };
     const fmt = (format: string, opts = {}) =>
       formatJalaliMoment(like, format, jalaliFormatOptions(opts))!;
 
     it("should render the tokens Grist offers for Date columns", function() {
       assert.equal(fmt("YYYY/MM/DD"), "۱۴۰۵/۰۹/۰۶");
-      assert.equal(fmt("YYYY/MM/DD", {digits: "latin"}), "1405/09/06");
+      assert.equal(fmt("YYYY/MM/DD", { digits: "latin" }), "1405/09/06");
       assert.equal(fmt("MMMM D, YYYY"), "آذر ۶, ۱۴۰۵");
       assert.equal(fmt("MMM YYYY"), "آذر ۱۴۰۵");
       assert.equal(fmt("DD MMMM YYYY"), "۰۶ آذر ۱۴۰۵");
@@ -197,7 +196,7 @@ describe("jalali", function() {
       assert.equal(fmt("ddd"), "ج");
       assert.equal(fmt("YY"), "۰۵");
       assert.equal(fmt("M/D"), "۹/۶");
-      assert.equal(fmt("MMMM YYYY", {monthNames: "en", digits: "latin"}), "Azar 1405");
+      assert.equal(fmt("MMMM YYYY", { monthNames: "en", digits: "latin" }), "Azar 1405");
     });
 
     it("should leave the digits to the caller when asked for the date part alone", function() {
@@ -217,20 +216,20 @@ describe("jalali", function() {
       // The split trims the joiner for the widget, but the joined render must put it back:
       // without it the cell shows "۱۴۰۵/۰۹/۰۶۱۴:۳۰".
       const m2 = moment.utc("2026-11-27 14:30");
-      const like2 = {year: () => m2.year(), month: () => m2.month(), date: () => m2.date(),
-                     format: (f: string) => m2.format(f)};
+      const like2 = { year: () => m2.year(), month: () => m2.month(), date: () => m2.date(),
+        format: (f: string) => m2.format(f) };
       assert.equal(formatJalaliMoment(like2, "YYYY/MM/DD HH:mm", jalaliFormatOptions()),
         "۱۴۰۵/۰۹/۰۶ ۱۴:۳۰");
-      assert.equal(formatJalaliMoment(like2, "YYYY/MM/DD HH:mm", jalaliFormatOptions({digits: "latin"})),
+      assert.equal(formatJalaliMoment(like2, "YYYY/MM/DD HH:mm", jalaliFormatOptions({ digits: "latin" })),
         "1405/09/06 14:30");
     });
 
     it("should split a combined date+time format", function() {
       assert.deepEqual(splitDateFormat("YYYY/MM/DD HH:mm"),
-        {date: "YYYY/MM/DD", time: "HH:mm", joiner: " "});
+        { date: "YYYY/MM/DD", time: "HH:mm", joiner: " " });
       assert.deepEqual(splitDateFormat("YYYY-MM-DD HH:mm:ss"),
-        {date: "YYYY-MM-DD", time: "HH:mm:ss", joiner: " "});
-      assert.deepEqual(splitDateFormat("YYYY-MM-DD"), {date: "YYYY-MM-DD", time: "", joiner: ""});
+        { date: "YYYY-MM-DD", time: "HH:mm:ss", joiner: " " });
+      assert.deepEqual(splitDateFormat("YYYY-MM-DD"), { date: "YYYY-MM-DD", time: "", joiner: "" });
     });
   });
 
@@ -243,14 +242,14 @@ describe("jalali", function() {
     });
 
     it("should accept a bare year as the first of Farvardin", function() {
-      assert.deepEqual(dates(parseJalaliDateString("1403")), {jy: 1403, jm: 1, jd: 1});
-      assert.deepEqual(dates(parseJalaliDateString("۱۴۰۵ ه.ش")), {jy: 1405, jm: 1, jd: 1});
+      assert.deepEqual(dates(parseJalaliDateString("1403")), { jy: 1403, jm: 1, jd: 1 });
+      assert.deepEqual(dates(parseJalaliDateString("۱۴۰۵ ه.ش")), { jy: 1405, jm: 1, jd: 1 });
     });
 
     it("should swap the month and day when the month would be impossible", function() {
       // A Persian user typing 1405/13/06 means the 6th of Dey; 13 is not a month.
-      assert.deepEqual(dates(parseJalaliDateString("1405/13/06")), {jy: 1405, jm: 6, jd: 13});
-      assert.deepEqual(dates(parseJalaliDateString("1405-30-2")), {jy: 1405, jm: 2, jd: 30});
+      assert.deepEqual(dates(parseJalaliDateString("1405/13/06")), { jy: 1405, jm: 6, jd: 13 });
+      assert.deepEqual(dates(parseJalaliDateString("1405-30-2")), { jy: 1405, jm: 2, jd: 30 });
     });
 
     it("should reject dates that do not exist and non-Jalali ones", function() {
@@ -268,9 +267,9 @@ describe("jalali", function() {
       // "6/9/1405" in a DD/MM/YYYY column is the 6th of Azar; the format only tells the three
       // numbers apart, it never restricts what may be typed.
       assert.deepEqual(dates(parseJalaliDateString("6/9/1405", "DD/MM/YYYY")),
-        {jy: 1405, jm: 9, jd: 6});
+        { jy: 1405, jm: 9, jd: 6 });
       assert.deepEqual(dates(parseJalaliDateString("1405/9/6", "MM/DD/YYYY")),
-        {jy: 1405, jm: 9, jd: 6});
+        { jy: 1405, jm: 9, jd: 6 });
     });
 
     it("should expand two-digit years around the current one", function() {
@@ -301,7 +300,7 @@ describe("jalali", function() {
       // widget (parseDate with options.time), arrive at the same timestamp.
       setJalaliDocLocale("fa");
       try {
-        assert.equal(parseDateTime("1405-09-06 14:30", {jalali: true}), expected);
+        assert.equal(parseDateTime("1405-09-06 14:30", { jalali: true }), expected);
       } finally {
         setJalaliDocLocale(null);
       }
@@ -313,20 +312,20 @@ describe("jalali", function() {
 
   describe("month arithmetic", function() {
     it("should compare and shift months", function() {
-      const a = {jy: 1405, jm: 9, jd: 6};
-      assert.isTrue(isSameJalaliMonth(a, {jy: 1405, jm: 9, jd: 30}));
-      assert.isFalse(isSameJalaliMonth(a, {jy: 1404, jm: 9, jd: 6}));
-      assert.deepEqual(addJalaliMonths(a, 1), {jy: 1405, jm: 10, jd: 6});
-      assert.deepEqual(addJalaliMonths(a, -8), {jy: 1405, jm: 1, jd: 6});
-      assert.deepEqual(addJalaliMonths(a, 4), {jy: 1406, jm: 1, jd: 6});   // wraps the year
+      const a = { jy: 1405, jm: 9, jd: 6 };
+      assert.isTrue(isSameJalaliMonth(a, { jy: 1405, jm: 9, jd: 30 }));
+      assert.isFalse(isSameJalaliMonth(a, { jy: 1404, jm: 9, jd: 6 }));
+      assert.deepEqual(addJalaliMonths(a, 1), { jy: 1405, jm: 10, jd: 6 });
+      assert.deepEqual(addJalaliMonths(a, -8), { jy: 1405, jm: 1, jd: 6 });
+      assert.deepEqual(addJalaliMonths(a, 4), { jy: 1406, jm: 1, jd: 6 });   // wraps the year
       // Clamped to the last day of the shorter month, the way every calendar widget does it:
       // Farvardin 31 + 11 months lands on a 30-day Esfand.
-      assert.deepEqual(addJalaliMonths({jy: 1403, jm: 1, jd: 31}, 11), {jy: 1403, jm: 12, jd: 30});
+      assert.deepEqual(addJalaliMonths({ jy: 1403, jm: 1, jd: 31 }, 11), { jy: 1403, jm: 12, jd: 30 });
     });
 
     it("should today in the Jalali calendar", function() {
       const today = jalaliToday(new Date(Date.UTC(2026, 10, 27)));
-      assert.deepEqual(today, {jy: 1405, jm: 9, jd: 6});
+      assert.deepEqual(today, { jy: 1405, jm: 9, jd: 6 });
     });
   });
 

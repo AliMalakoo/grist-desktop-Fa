@@ -66,6 +66,13 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.7.0" date="2026-11-29">
+      <description>
+        <p>Updates the Persian layer to grist-core-fa d737cdf: a Time column type, Iranian toman (IRT) currency, an hourly grid with drag-to-create events in the Jalali calendar, and an xlsx export fix for Time columns</p>
+        <p>Bundles the Grist widget gallery inside the app, so custom widgets work offline</p>
+        <p>Keeps core Grist v1.7.22 (6346baff)</p>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-11-28">
       <description>
         <p>Updates the Persian layer to grist-core-fa 2e70966: eight RTL and Jalali fixes, including date saving, jalali parsing, reference dropdown order, card view alignment, and multi-day range creation in the calendar</p>

@@ -1,3 +1,26 @@
+diff --git a/app/client/components/BaseView.ts b/app/client/components/BaseView.ts
+index bbf5bbbb3..aed2b0d4a 100644
+--- a/app/client/components/BaseView.ts
++++ b/app/client/components/BaseView.ts
+@@ -675,7 +675,7 @@ export default class BaseView extends DisposableWithEvents {
+ 
+   /**
+    * Inserts the current date/time into the selected cell if the cell is of a compatible type
+-   * (Text/Date/DateTime/Any).
++   * (Text/Date/DateTime/Time/Any).
+    * @param {Boolean} withTime: Whether to include the time in addition to the date. This is ignored
+    *    for Date columns (assumed false) and for DateTime (assumed true).
+    */
+@@ -705,6 +705,9 @@ export default class BaseView extends DisposableWithEvents {
+       value = roundDownToMultiple(now / 1000 + offsetMinutes * 60, 24 * 3600);
+     } else if (type === "DateTime") {
+       value = now / 1000;
++    } else if (type === "Time") {
++      const m = moment.tz(now, docTimezone);
++      value = m.hour() * 3600 + m.minute() * 60 + m.second();
+     } else {
+       // Ignore the shortcut when in a column of an inappropriate type.
+       return;
 diff --git a/app/client/components/CalendarSource.ts b/app/client/components/CalendarSource.ts
 index b6fcdd5fb..a573a9397 100644
 --- a/app/client/components/CalendarSource.ts
@@ -18,7 +41,7 @@ index b6fcdd5fb..a573a9397 100644
      private _visible: RowSource,
      private _readRecord: ReadRecord,
 diff --git a/app/client/components/CalendarView.ts b/app/client/components/CalendarView.ts
-index e56292787..d1bb8dcf2 100644
+index e56292787..f889448f8 100644
 --- a/app/client/components/CalendarView.ts
 +++ b/app/client/components/CalendarView.ts
 @@ -4,11 +4,13 @@ import {
@@ -29,8 +52,8 @@ index e56292787..d1bb8dcf2 100644
 +  CalendarHost, CalendarWidget, CalendarWrapper, cssCalendarContainer, getCalendarColumns,
 +  Perspective, PERSPECTIVES,
  } from "app/client/components/CalendarWrapper";
-+import { JalaliCalendar } from "app/client/components/JalaliCalendar";
  import { GristDoc } from "app/client/components/GristDoc";
++import { JalaliCalendar } from "app/client/components/JalaliCalendar";
  import { Delay } from "app/client/lib/Delay";
 -import { makeT } from "app/client/lib/localization";
 +import { isRtlInterface, makeT } from "app/client/lib/localization";
@@ -85,9 +108,9 @@ index e56292787..d1bb8dcf2 100644
 -    const calendar = await CalendarWrapper.load(
 -      this, this._calendarDom, this._titleDom, this._perspective.get());
 -    if (!calendar) { return; }   // the section was disposed while TUI was loading
-+    const calendar: CalendarWidget | null = shouldUseJalali()
-+      ? await JalaliCalendar.load(this, this._calendarDom, this._titleDom, this._perspective.get())
-+      : await CalendarWrapper.load(this, this._calendarDom, this._titleDom, this._perspective.get());
++    const calendar: CalendarWidget | null = shouldUseJalali() ?
++      await JalaliCalendar.load(this, this._calendarDom, this._titleDom, this._perspective.get()) :
++      await CalendarWrapper.load(this, this._calendarDom, this._titleDom, this._perspective.get());
 +    if (!calendar) { return; }   // the section was disposed while the calendar module was loading
      this._calendar = this.autoDispose(calendar);
  
@@ -133,7 +156,7 @@ index e56292787..d1bb8dcf2 100644
    & > .${cssButton.className}:hover,
    & > .${cssButton.className}-primary {
 diff --git a/app/client/components/CalendarWrapper.ts b/app/client/components/CalendarWrapper.ts
-index cf746d44e..62108e8c2 100644
+index cf746d44e..bbfd05c21 100644
 --- a/app/client/components/CalendarWrapper.ts
 +++ b/app/client/components/CalendarWrapper.ts
 @@ -1,6 +1,6 @@
@@ -144,7 +167,7 @@ index cf746d44e..62108e8c2 100644
  import { theme } from "app/client/ui2018/cssVars";
  import { ColumnsToMap } from "app/plugin/CustomSectionAPI";
  
-@@ -16,6 +16,40 @@ const testId = makeTestId("test-calendar-");
+@@ -16,6 +16,41 @@ const testId = makeTestId("test-calendar-");
  export type Perspective = "day" | "week" | "month";
  export const PERSPECTIVES: Perspective[] = ["day", "week", "month"];
  
@@ -177,6 +200,7 @@ index cf746d44e..62108e8c2 100644
 +  updateEvent(rowId: number, event: EventObject): void;
 +  deleteEvent(rowId: number): void;
 +  clearEvents(): void;
++  // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- upstream EventObject resolves to any
 +  getEvent(rowId: number): EventObject | null | undefined;
 +  setSelected(rowId: number | null): void;
 +  setHiddenCounts(hiddenPerDay: Map<string, number>): void;
@@ -185,7 +209,7 @@ index cf746d44e..62108e8c2 100644
  /**
   * What CalendarWrapper asks Grist to do. The calendar knows only row ids and dates. Everything that
   * needs a document (is this editable, where is the cursor, write this row) goes through here.
-@@ -49,7 +83,7 @@ export interface CalendarHost extends Disposable {
+@@ -49,7 +84,7 @@ export interface CalendarHost extends Disposable {
   * Dropped from the old widget: TUI's form and detail popups with their key handling, the i18next
   * translation code, and a `mouseup` fix for stuck drags that relied on TUI v1 internals.
   */
@@ -194,7 +218,7 @@ index cf746d44e..62108e8c2 100644
    /**
     * Loads the TUI module (imports.js keeps one copy) and builds the calendar inside `container`.
     * Returns null if the host was disposed while the module was still loading. Named `load` rather
-@@ -93,9 +127,12 @@ export class CalendarWrapper extends Disposable {
+@@ -93,9 +128,12 @@ export class CalendarWrapper extends Disposable {
    ) {
      super();
      const startDayOfWeek = weekStartToIndex(this._weekStart);
@@ -209,7 +233,7 @@ index cf746d44e..62108e8c2 100644
        usageStatistics: false,   // never phone home to Google Analytics
        defaultView: perspective,
        isReadOnly: this._host.isReadOnly(),
-@@ -106,7 +143,7 @@ export class CalendarWrapper extends Disposable {
+@@ -106,7 +144,7 @@ export class CalendarWrapper extends Disposable {
        // selectDateTime directly (no popup): we add the Grist row for the dragged range and open
        // Grist's Record Card on it. Double-click an existing event also opens the Record Card.
        gridSelection: { enableDblClick: true, enableClick: false },
@@ -218,7 +242,7 @@ index cf746d44e..62108e8c2 100644
        calendars: [{
          id: CALENDAR_NAME,
          // Never shown: we use a single calendar, and TUI's popups (which would display this) are
-@@ -256,7 +293,7 @@ export class CalendarWrapper extends Disposable {
+@@ -256,7 +294,7 @@ export class CalendarWrapper extends Disposable {
      const current = cal.getDate().toDate();
      let title: string;
      if (view === "day") {
@@ -227,7 +251,7 @@ index cf746d44e..62108e8c2 100644
          weekday: "short", day: "numeric", month: "short", year: "numeric",
        });
      } else if (view === "week") {
-@@ -268,9 +305,10 @@ export class CalendarWrapper extends Disposable {
+@@ -268,9 +306,10 @@ export class CalendarWrapper extends Disposable {
          { day: "numeric" } :
          (sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
        const endFmt: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
@@ -240,7 +264,7 @@ index cf746d44e..62108e8c2 100644
      }
      this._titleDom.textContent = title;
    }
-@@ -422,10 +460,34 @@ export class CalendarWrapper extends Disposable {
+@@ -422,10 +461,34 @@ export class CalendarWrapper extends Disposable {
    // now-indicator default to different styles ("03 pm" vs "15:44"); format both with one helper so
    // they agree. The drag-selection label can't be templated, so it's hidden via CSS and redrawn as
    // an overlay in _syncSelectionOverlay to match.
@@ -253,7 +277,7 @@ index cf746d44e..62108e8c2 100644
      return {
        timegridDisplayPrimaryTime: ({ time }) => formatHourMinute(time, this._timeFormat),
        timegridNowIndicatorLabel: ({ time }) => formatHourMinute(time, this._timeFormat),
-+      weekDayName: (model) =>
++      weekDayName: model =>
 +        `<p><span class="day-name__date">${localizedNumber(model.date)}</span>\u00A0\u00A0` +
 +        `<span class="day-name__name">${model.dayName}</span></p>`,
 +      monthGridHeader: (model) => {
@@ -276,7 +300,7 @@ index cf746d44e..62108e8c2 100644
      };
    }
  
-@@ -599,7 +661,7 @@ export const cssCalendarContainer = styled("div", `
+@@ -599,7 +662,7 @@ export const cssCalendarContainer = styled("div", `
  type CalendarThemeOption = NonNullable<Options["theme"]>;
  
  type TimeFormat = "12h" | "24h";
@@ -285,7 +309,7 @@ index cf746d44e..62108e8c2 100644
  
  const HOURS_PER_DAY = 24;
  
-@@ -638,18 +700,53 @@ function formatSelectionLabel(text: string, format: TimeFormat): string | null {
+@@ -638,18 +701,53 @@ function formatSelectionLabel(text: string, format: TimeFormat): string | null {
    return null;
  }
  
@@ -344,7 +368,7 @@ index cf746d44e..62108e8c2 100644
        return weekInfo.firstDay === 1 ? "mon" : "sun";
      }
    } catch (e) {
-@@ -658,6 +755,26 @@ function getLocaleWeekStart(): WeekStart {
+@@ -658,6 +756,26 @@ function getLocaleWeekStart(): WeekStart {
    return "sun";
  }
  
@@ -371,6 +395,62 @@ index cf746d44e..62108e8c2 100644
  // The time format: 24h if the browser locale formats an afternoon time without an am/pm marker,
  // otherwise 12h.
  function getLocaleTimeFormat(): TimeFormat {
+diff --git a/app/client/components/ChartView.ts b/app/client/components/ChartView.ts
+index a98ebb55d..1becc063e 100644
+--- a/app/client/components/ChartView.ts
++++ b/app/client/components/ChartView.ts
+@@ -24,6 +24,7 @@ import { gristThemeObs } from "app/client/ui2018/theme";
+ import { unstyledButton } from "app/client/ui2018/unstyled";
+ import { nativeCompare, removePrefix, unwrap } from "app/common/gutil";
+ import { Sort } from "app/common/SortSpec";
++import { formatTimeOfDay } from "app/common/timeOfDay";
+ import { BaseFormatter } from "app/common/ValueFormatter";
+ import { decodeObject } from "app/plugin/objtypes";
+ 
+@@ -75,11 +76,11 @@ function visibleColType(col: ColumnRec, use: UseCB = unwrap) {
+ // Returns true if col is one of 'Numeric', 'Int', 'Any'.
+ export function isNumericLike(col: ColumnRec, use: UseCB = unwrap) {
+   const colType = visibleColType(col, use);
+-  return ["Numeric", "Int", "Any"].includes(colType);
++  return ["Numeric", "Int", "Any", "Time"].includes(colType);
+ }
+ 
+ function isCategoryType(pureType: string): boolean {
+-  return !["Numeric", "Int", "Any", "Date", "DateTime"].includes(pureType);
++  return !["Numeric", "Int", "Any", "Date", "DateTime", "Time"].includes(pureType);
+ }
+ 
+ // We use plotly's Datum to describe the type of values in cells. Cells may not match this
+@@ -138,6 +139,17 @@ type ChartFunc = (series: Series[], options: ChartOptions, dataOptions?: DataOpt
+ 
+ // Helper for converting numeric Date/DateTime values (seconds since Epoch) to date strings for
+ // use with plotly, rendered in the given timezone.
++// Helper for converting Time values (seconds since midnight, may exceed 24h) to clock strings for
++// use with plotly. Renders the format configured on the field (HH:mm by default), Latin digits,
++// in wall-clock form plotly understands.
++function clockGetter(getter: RowPropGetter, format: string): RowPropGetter {
++  return (r: number) => {
++    // 0's are a real time (midnight), so null only for non-numbers.
++    const value = getter(r);
++    return (typeof value === "number" && !isNaN(value)) ? formatTimeOfDay(value, format, false) : null;
++  };
++}
++
+ function dateGetter(getter: RowPropGetter, timezone: string): RowPropGetter {
+   return (r: number) => {
+     // 0's will turn into nulls, and non-numbers will turn into NaNs and then nulls. This prevents
+@@ -259,8 +271,10 @@ export class ChartView extends BaseView {
+         const displayType = field.displayColModel().pureType();
+         // Date values are always UTC-based; a DateTime column carries its timezone in its type.
+         const timezone = removePrefix(field.displayColModel().type(), "DateTime:") || "UTC";
++        const timeFormat = (field.widgetOptionsJson.peek()?.timeFormat) || "HH:mm";
+         const fullGetter = (displayType === "Date" || displayType === "DateTime") ?
+-          dateGetter(getter, timezone) : getter;
++          dateGetter(getter, timezone) :
++          (displayType === "Time" ? clockGetter(getter, timeFormat) : getter);
+         return {
+           pureType: visibleColType(field.column.peek()),
+           label: field.label(),
 diff --git a/app/client/components/Cursor.ts b/app/client/components/Cursor.ts
 index e988bd959..f8fe9976c 100644
 --- a/app/client/components/Cursor.ts
@@ -462,25 +542,76 @@ index 5065470cf..a9aeb019e 100644
              dom.on("click", () => { this.cursor.rowIndex(this.cursor.rowIndex()! + 1); }),
              dom.cls("disabled", use => use(this.cursor.rowIndex)! >= this.viewData.all().length - 1),
            ),
+diff --git a/app/client/components/FormRenderer.ts b/app/client/components/FormRenderer.ts
+index bf845eccd..52f31d18d 100644
+--- a/app/client/components/FormRenderer.ts
++++ b/app/client/components/FormRenderer.ts
+@@ -472,6 +472,10 @@ class DateTimeRenderer extends BaseTextRenderer {
+   protected inputType = "datetime-local";
+ }
+ 
++class TimeRenderer extends BaseTextRenderer {
++  protected inputType = "time";
++}
++
+ export const selectPlaceholder = () => t("Select...");
+ 
+ class ChoiceRenderer extends BaseFieldRenderer  {
+@@ -1034,6 +1038,7 @@ const FieldRenderers = {
+   ChoiceList: ChoiceListRenderer,
+   Date: DateRenderer,
+   DateTime: DateTimeRenderer,
++  Time: TimeRenderer,
+   Ref: RefRenderer,
+   RefList: RefListRenderer,
+   Attachments: AttachmentsRenderer,
+diff --git a/app/client/components/Forms/Field.ts b/app/client/components/Forms/Field.ts
+index cca66ec3c..ccaaaaca3 100644
+--- a/app/client/components/Forms/Field.ts
++++ b/app/client/components/Forms/Field.ts
+@@ -524,6 +524,18 @@ class DateTimeModel extends Question {
+   }
+ }
+ 
++class TimeModel extends Question {
++  public renderInput() {
++    return dom("div",
++      css.cssInput(
++        dom.prop("name", this.model.colId),
++        { type: "time", style: "margin-right: 5px;" },
++      ),
++      dom.style("width", "100%"),
++    );
++  }
++}
++
+ class RefListModel extends Question {
+   protected options: Computed<{ label: string, value: string }[]>;
+ 
+@@ -690,6 +702,7 @@ function fieldConstructor(type: string): Constructor<Question> {
+     case "ChoiceList": return ChoiceListModel;
+     case "Date": return DateModel;
+     case "DateTime": return DateTimeModel;
++    case "Time": return TimeModel;
+     case "Int": return NumericModel;
+     case "Numeric": return NumericModel;
+     case "Ref": return RefModel;
 diff --git a/app/client/components/Forms/FormView.ts b/app/client/components/Forms/FormView.ts
-index 36a14e2ff..7f1d0b3b6 100644
+index 36a14e2ff..a44ceecd9 100644
 --- a/app/client/components/Forms/FormView.ts
 +++ b/app/client/components/Forms/FormView.ts
-@@ -8,7 +8,7 @@ import * as style from "app/client/components/Forms/styles";
+@@ -8,8 +8,9 @@ import * as style from "app/client/components/Forms/styles";
  import { GristDoc } from "app/client/components/GristDoc";
  import { copyToClipboard } from "app/client/lib/clipboardUtils";
  import { AsyncComputed, makeTestId, stopEvent } from "app/client/lib/domUtils";
 -import { makeT } from "app/client/lib/localization";
 +import { isRtlInterface, makeT } from "app/client/lib/localization";
  import { localStorageBoolObs } from "app/client/lib/localStorageObs";
++import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
  import { logTelemetryEvent } from "app/client/lib/telemetry";
  import { ViewFieldRec, ViewSectionRec } from "app/client/models/DocModel";
-@@ -27,10 +27,12 @@ import { INITIAL_FIELDS_COUNT } from "app/common/Forms";
- import { isOwner } from "app/common/roles";
- import { getGristConfig } from "app/common/urlUtils";
- 
-+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-+
+ import { ShareRec } from "app/client/models/entities/ShareRec";
+@@ -30,7 +31,7 @@ import { getGristConfig } from "app/common/urlUtils";
  import { Computed, dom, Holder, IDomArgs, MultiHolder, Observable } from "grainjs";
  import * as ko from "knockout";
  import isEqual from "lodash/isEqual";
@@ -489,7 +620,7 @@ index 36a14e2ff..7f1d0b3b6 100644
  import { v4 as uuidv4 } from "uuid";
  
  const t = makeT("FormView");
-@@ -296,8 +298,9 @@ export class FormView extends BaseView {
+@@ -296,8 +297,9 @@ export class FormView extends BaseView {
        ...keyboardActions,
        cursorDown: keyboardActions.nextField,
        cursorUp: keyboardActions.prevField,
@@ -501,7 +632,7 @@ index 36a14e2ff..7f1d0b3b6 100644
        shiftDown: keyboardActions.lastField,
        shiftUp: keyboardActions.firstField,
        editField: keyboardActions.edit,
-@@ -716,7 +719,7 @@ your form via that link will see an error.",
+@@ -716,7 +718,7 @@ your form via that link will see an error.",
            dom("div", t("Share")),
            dom.show(use => this._isOwner && use(this._published)),
            (elem) => {
@@ -511,19 +642,18 @@ index 36a14e2ff..7f1d0b3b6 100644
                placement: "top-end",
              });
 diff --git a/app/client/components/GridView.ts b/app/client/components/GridView.ts
-index a468e9119..6311551ee 100644
+index a468e9119..0eae175ca 100644
 --- a/app/client/components/GridView.ts
 +++ b/app/client/components/GridView.ts
-@@ -59,6 +59,8 @@ import { Sort } from "app/common/SortSpec";
- import { CombinedStyle } from "app/common/Styles";
- import { CursorPos, UIRowId } from "app/plugin/GristAPI";
- 
+@@ -20,6 +20,7 @@ import * as kd from "app/client/lib/koDom";
+ import koDomScrolly from "app/client/lib/koDomScrolly";
+ import koUtil from "app/client/lib/koUtil";
+ import { makeT } from "app/client/lib/localization";
 +import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-+
- import convert from "color-convert";
- import {
-   BindableValue,
-@@ -79,7 +81,7 @@ import {
+ import { addToSort, sortBy } from "app/client/lib/sortUtil";
+ import { PasteData } from "app/client/lib/tableUtil";
+ import * as tableUtil from "app/client/lib/tableUtil";
+@@ -79,7 +80,7 @@ import {
  import ko from "knockout";
  import debounce from "lodash/debounce";
  import identity from "lodash/identity";
@@ -532,7 +662,7 @@ index a468e9119..6311551ee 100644
  import _ from "underscore";
  
  // Disable member-ordering linting temporarily, so that it's easier to review the conversion to
-@@ -512,6 +514,15 @@ export default class GridView extends BaseView {
+@@ -512,6 +513,15 @@ export default class GridView extends BaseView {
        this.cursor.rowIndex(this.cursor.rowIndex()! - 1);
      },
      cursorRight: function() {
@@ -548,7 +678,7 @@ index a468e9119..6311551ee 100644
        if (this.cursor.fieldIndex() === this.viewSection.viewFields().peekLength - 1) {
          // When the cursor is in the rightmost column, the view may not be scrolled all the way to
          // the right (i.e. in the case of a wide column).
-@@ -520,6 +531,15 @@ export default class GridView extends BaseView {
+@@ -520,6 +530,15 @@ export default class GridView extends BaseView {
        this.cursor.fieldIndex(this.cursor.fieldIndex() + 1);
      },
      cursorLeft: function() {
@@ -564,7 +694,7 @@ index a468e9119..6311551ee 100644
        if (this.cursor.fieldIndex() === 0) {
          // When the cursor is in the leftmost column, the view may not be scrolled all the way to
          // the left (i.e. in the case of a wide column).
-@@ -529,12 +549,13 @@ export default class GridView extends BaseView {
+@@ -529,12 +548,17 @@ export default class GridView extends BaseView {
      },
      shiftDown: function() { this._shiftSelect({ step: 1, direction: "down" }); },
      shiftUp: function() { this._shiftSelect({ step: 1, direction: "up" }); },
@@ -577,12 +707,16 @@ index a468e9119..6311551ee 100644
      ctrlShiftUp: function() { this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: "up" }); },
 -    ctrlShiftRight: function() { this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: "right" }); },
 -    ctrlShiftLeft: function() { this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: "left" }); },
-+    ctrlShiftRight: function() { this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: isRtl() ? "left" : "right" }); },
-+    ctrlShiftLeft: function() { this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: isRtl() ? "right" : "left" }); },
++    ctrlShiftRight: function() {
++      this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: isRtl() ? "left" : "right" });
++    },
++    ctrlShiftLeft: function() {
++      this._shiftSelectUntilFirstOrLastNonEmptyCell({ direction: isRtl() ? "right" : "left" });
++    },
      fieldEditSave: function() { this.cursor.rowIndex(this.cursor.rowIndex()! + 1); },
      // Re-define editField after fieldEditSave to make it take precedence for the Enter key.
      editField: function(event?: KeyboardEvent) {
-@@ -571,7 +592,7 @@ export default class GridView extends BaseView {
+@@ -571,7 +595,7 @@ export default class GridView extends BaseView {
      this.onScroll();
  
      // Initialize scroll position.
@@ -591,7 +725,7 @@ index a468e9119..6311551ee 100644
      this.scrolly.scrollToSavedPos(this.viewSection.lastScrollPos);
  
      if (this._inline) {
-@@ -1169,11 +1190,11 @@ export default class GridView extends BaseView {
+@@ -1169,11 +1193,11 @@ export default class GridView extends BaseView {
    }
  
    protected scrollPaneRight() {
@@ -605,7 +739,7 @@ index a468e9119..6311551ee 100644
    }
  
    protected selectColumn(colIndex: number) {
-@@ -1309,14 +1330,21 @@ export default class GridView extends BaseView {
+@@ -1309,14 +1333,21 @@ export default class GridView extends BaseView {
     *        |0____|1____|..5|6__*_|         Returns 6
     *        |0____|1____|..5|6____| *       Returns 6
     **/
@@ -633,7 +767,7 @@ index a468e9119..6311551ee 100644
      // Total width of frozen columns (if zero, no frozen column set)
      const frozenWidth = this.frozenWidth.peek();
      // Frozen columns can be scrolled also, but not more then frozenOffset.
-@@ -1386,7 +1414,7 @@ export default class GridView extends BaseView {
+@@ -1386,7 +1417,7 @@ export default class GridView extends BaseView {
    // TODO : is this necessary? make passive. Also this could be removed soon I think
    protected onScroll() {
      const pane = this.scrollPane;
@@ -642,7 +776,7 @@ index a468e9119..6311551ee 100644
      this.scrollTop(pane.scrollTop);
      this.width(pane.clientWidth);
    }
-@@ -1461,12 +1489,12 @@ export default class GridView extends BaseView {
+@@ -1461,12 +1492,12 @@ export default class GridView extends BaseView {
        this.colLine = dom(
          "div.col_indicator_line",
          kd.show(() => this.cellSelector.isCurrentDragType(selector.COL)),
@@ -657,7 +791,7 @@ index a468e9119..6311551ee 100644
        ),
        this.rowLine = dom(
          "div.row_indicator_line",
-@@ -1487,7 +1515,7 @@ export default class GridView extends BaseView {
+@@ -1487,7 +1518,7 @@ export default class GridView extends BaseView {
            dom.onDispose(() => {
            // Save the previous scroll values to the section.
              this.viewSection.lastScrollPos = _.extend({
@@ -666,7 +800,7 @@ index a468e9119..6311551ee 100644
              }, this.scrolly.getScrollPos());
            }),
  
-@@ -1589,7 +1617,7 @@ export default class GridView extends BaseView {
+@@ -1589,7 +1620,7 @@ export default class GridView extends BaseView {
                        dom.on("click", ev =>
                          this.maybeSelectColumn((ev.currentTarget as HTMLElement).parentElement!, field)),
                        (elem: Element) => {
@@ -675,7 +809,7 @@ index a468e9119..6311551ee 100644
                            elem,
                            ctl => this._columnFilterMenu(ctl, field, { showAllFiltersButton: true }),
                            {
-@@ -1621,7 +1649,11 @@ export default class GridView extends BaseView {
+@@ -1621,7 +1652,11 @@ export default class GridView extends BaseView {
            ), // END COL HEADER BOX
  
            koDomScrolly.scrolly(data, {
@@ -688,7 +822,7 @@ index a468e9119..6311551ee 100644
              cb: this._onRenderedVisibleRows.bind(this),
            }, renderRow.bind(this)),
  
-@@ -1960,6 +1992,8 @@ export default class GridView extends BaseView {
+@@ -1960,6 +1995,8 @@ export default class GridView extends BaseView {
    protected colMouseMove(event: MouseEvent) {
      if (this.gristDoc.docModel.editingFormula.peek()) { return; }
  
@@ -697,7 +831,7 @@ index a468e9119..6311551ee 100644
      const currentCol = Math.min(this.getMousePosCol(event.pageX),
        this.viewSection.viewFields().peekLength - 1);
      this.cellSelector.col.end(currentCol);
-@@ -2070,12 +2104,14 @@ export default class GridView extends BaseView {
+@@ -2070,12 +2107,14 @@ export default class GridView extends BaseView {
      const colStart = this.cellSelector.colLower();
      const colEnd = this.cellSelector.colUpper();
      const shadowWidth = this.colRightOffsets.peek().getCumulativeValueRange(colStart, colEnd + 1);
@@ -716,7 +850,7 @@ index a468e9119..6311551ee 100644
      this.cellSelector.currentDragType(selector.COL);
      this.cellSelector.col.dropIndex(this.cellSelector.colLower());
    }
-@@ -2135,7 +2171,7 @@ export default class GridView extends BaseView {
+@@ -2135,7 +2174,7 @@ export default class GridView extends BaseView {
      }
      this.cellSelector.col.linePos(linePos + "px");
      this.cellSelector.col.dropIndex(dropIndex);
@@ -725,7 +859,7 @@ index a468e9119..6311551ee 100644
    }
  
    protected dropRows() {
-@@ -2366,12 +2402,13 @@ export default class GridView extends BaseView {
+@@ -2366,12 +2405,13 @@ export default class GridView extends BaseView {
  
        // Left and right pixel edge of 'viewport', starting from edge of row nums.
        const frozenWidth = this.frozenWidth.peek();
@@ -741,7 +875,7 @@ index a468e9119..6311551ee 100644
      }
    }
  
-@@ -2608,6 +2645,37 @@ function calcZebra(hex: string) {
+@@ -2608,6 +2648,37 @@ function calcZebra(hex: string) {
    return `#${convert.hsl.hex(hsl)}`;
  }
  
@@ -779,7 +913,7 @@ index a468e9119..6311551ee 100644
  // Currently dom.style('--custom-prop', value) from grainjs doesn't work for "custom variable"
  // properties, so we add a helper to do that. TODO: fix grainjs to support this.
  function styleCustomVar(property: string, valueObs: BindableValue<string | number>): DomElementMethod {
-@@ -2624,8 +2692,7 @@ function scrollBar(): { width: number; height: number } {
+@@ -2624,8 +2695,7 @@ function scrollBar(): { width: number; height: number } {
  
  const cssFreeSpace = styled("div", `
    position: absolute;
@@ -789,6 +923,34 @@ index a468e9119..6311551ee 100644
    bottom: 0;
    overflow: hidden;
    pointer-events: none;
+diff --git a/app/client/components/TypeConversion.ts b/app/client/components/TypeConversion.ts
+index e1f3ee8c3..501360886 100644
+--- a/app/client/components/TypeConversion.ts
++++ b/app/client/components/TypeConversion.ts
+@@ -14,6 +14,7 @@ import { isNonNullish } from "app/common/gutil";
+ import NumberParse from "app/common/NumberParse";
+ import { dateTimeWidgetOptions, guessDateFormat, timeFormatOptions } from "app/common/parseDate";
+ import { TableData } from "app/common/TableData";
++import { DEFAULT_CLOCK_FORMAT } from "app/common/timeOfDay";
+ import { decodeObject } from "app/plugin/objtypes";
+ 
+ interface PrepColInfo {
+@@ -234,6 +235,15 @@ export function guessWidgetOptionsSync(options: {
+       }
+       break;
+     }
++    case "Time": {
++      // Carrying options over from a source column may leave none, or one that hides the
++      // time entirely (e.g. a Date column's). Make sure Time columns get a visible clock.
++      if (!widgetOptions.timeFormat) {
++        widgetOptions.timeFormat = DEFAULT_CLOCK_FORMAT;
++        widgetOptions.isCustomTimeFormat = false;
++      }
++      break;
++    }
+     case "Numeric":
+     case "Int": {
+       if (!["Numeric", "Int"].includes(sourceCol.type())) {
 diff --git a/app/client/lib/TokenField.ts b/app/client/lib/TokenField.ts
 index e920f1356..24b0ae4f5 100644
 --- a/app/client/lib/TokenField.ts
@@ -814,17 +976,17 @@ index e920f1356..24b0ae4f5 100644
  
  // TokenWrap serves to distinguish multiple instances of the same token in the list.
 diff --git a/app/client/lib/autocomplete.ts b/app/client/lib/autocomplete.ts
-index f3d82213b..f7838c5ed 100644
+index f3d82213b..85cb0173b 100644
 --- a/app/client/lib/autocomplete.ts
 +++ b/app/client/lib/autocomplete.ts
-@@ -4,6 +4,7 @@
+@@ -3,6 +3,7 @@
+  */
  import { ACItem, ACResults, HighlightFunc } from "app/client/lib/ACIndex";
  import { attachMouseOverOnMove, findAncestorChild } from "app/client/lib/domUtils";
- import { reportError } from "app/client/models/errors";
 +import { rtlPlacement } from "app/client/lib/rtlPlacement";
+ import { reportError } from "app/client/models/errors";
  import { testId, theme } from "app/client/ui2018/cssVars";
  import { MaybePromise } from "app/plugin/gutil";
- 
 @@ -117,6 +118,8 @@ export class Autocomplete<Item extends ACItem> extends Disposable {
  
      // Prepare and create the Popper instance, which places the content according to the options.
@@ -861,13 +1023,13 @@ index 051771254..b678032a7 100644
   * @param {Function} itemCreateFunc A function called as `itemCreateFunc(item)` for a number of
   *    item models (which can get assigned to different items in `data`). Must return a single
 diff --git a/app/client/lib/localization.ts b/app/client/lib/localization.ts
-index 67800820d..5d310eff4 100644
+index 67800820d..10b3c9521 100644
 --- a/app/client/lib/localization.ts
 +++ b/app/client/lib/localization.ts
 @@ -1,4 +1,6 @@
  import { hooks } from "app/client/Hooks";
-+import { languageDir } from "app/common/LanguageDirection";
 +import { setJalaliUiLangOverride, shouldUseJalali } from "app/common/jalali";
++import { languageDir } from "app/common/LanguageDirection";
  import { getGristConfig } from "app/common/urlUtils";
  
  import { DomContents } from "grainjs";
@@ -989,18 +1151,31 @@ index 56d833a0e..b0ac50f0b 100644
      return new ACIndexImpl(items);
    }
  }
+diff --git a/app/client/models/ColumnFilterMenuModel.ts b/app/client/models/ColumnFilterMenuModel.ts
+index 5fd0fac81..2a885a62a 100644
+--- a/app/client/models/ColumnFilterMenuModel.ts
++++ b/app/client/models/ColumnFilterMenuModel.ts
+@@ -76,7 +76,7 @@ export class ColumnFilterMenuModel extends Disposable {
+       const displayValue = this.columnFilter.visibleColumnType === "Text" ? "label" : "displayValue";
+       const prop: keyof IFilterCount = isSortedByCount ? "count" : displayValue;
+       let isShownFirst: (val: any) => boolean = isNull;
+-      if (["Date", "DateTime", "Numeric", "Int"].includes(this.columnFilter.visibleColumnType)) {
++      if (["Date", "DateTime", "Time", "Numeric", "Int"].includes(this.columnFilter.visibleColumnType)) {
+         isShownFirst = val => isNull(val) || isNaN(val);
+       }
+ 
 diff --git a/app/client/models/DocModel.ts b/app/client/models/DocModel.ts
-index 3ac935d0d..bece6a72b 100644
+index 3ac935d0d..4b3100086 100644
 --- a/app/client/models/DocModel.ts
 +++ b/app/client/models/DocModel.ts
-@@ -36,6 +36,7 @@ import { KoSaveableObservable } from "app/client/models/modelUtil";
- import * as rowset from "app/client/models/rowset";
- import { TableData } from "app/client/models/TableData";
+@@ -38,6 +38,7 @@ import { TableData } from "app/client/models/TableData";
  import { isRefListType, RecalcWhen, RefListValue } from "app/common/gristTypes";
-+import { setJalaliDocLocale } from "app/common/jalali";
  import { isNonNullish } from "app/common/gutil";
  import { isHiddenTable, isSummaryTable } from "app/common/isHiddenTable";
++import { setJalaliDocLocale } from "app/common/jalali";
  import { canEdit } from "app/common/roles";
+ import { RowFilterFunc } from "app/common/RowFilterFunc";
+ import { schema, SchemaTypes } from "app/common/schema";
 @@ -205,6 +206,13 @@ export class DocModel extends Disposable {
  
      this.docInfoRow = this.docInfo.getRowModel(1);
@@ -1010,21 +1185,22 @@ index 3ac935d0d..bece6a72b 100644
 +    // behind cell input and pasting. Keep the shared preference in step with the document.
 +    const docLocale = ko.pureComputed(() => this.docInfoRow.documentSettingsJson()?.locale);
 +    setJalaliDocLocale(docLocale());
-+    this.autoDispose(docLocale.subscribe((locale) => setJalaliDocLocale(locale)));
++    this.autoDispose(docLocale.subscribe(locale => setJalaliDocLocale(locale)));
 +
      // An observable array of all tables, sorted by tableId, with no exclusions.
      this.allTables = this.autoDispose(this._createAllTablesArray());
  
 diff --git a/app/client/ui/ActiveUserList.ts b/app/client/ui/ActiveUserList.ts
-index ea6234118..f0075e4f9 100644
+index ea6234118..727b2e328 100644
 --- a/app/client/ui/ActiveUserList.ts
 +++ b/app/client/ui/ActiveUserList.ts
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,6 @@
  import { lockFocusUntilRemoved } from "app/client/lib/focusUtils";
-+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
  import { makeT } from "app/client/lib/localization";
++import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
  import { UserPresenceModel } from "app/client/models/UserPresenceModel";
  import { hoverTooltip } from "app/client/ui/tooltips";
+ import { createUserImage, cssUserImage } from "app/client/ui/UserImage";
 @@ -22,7 +23,6 @@ import {
  import {
    defaultMenuOptions,
@@ -1043,19 +1219,29 @@ index ea6234118..f0075e4f9 100644
          ctl.onDispose(() => isRemainingUsersMenuOpen.set(false));
          return buildRemainingUsersList(ctl, usersObs);
 diff --git a/app/client/ui/ColumnFilterMenu.ts b/app/client/ui/ColumnFilterMenu.ts
-index 7892424aa..a09f79c50 100644
+index 7892424aa..8dc13af43 100644
 --- a/app/client/ui/ColumnFilterMenu.ts
 +++ b/app/client/ui/ColumnFilterMenu.ts
-@@ -42,6 +42,8 @@ import { decodeObject } from "app/plugin/objtypes";
- 
- import { Computed, dom, DomArg, DomElementArg, DomElementMethod, IDisposableOwner,
-   input, makeTestId, Observable, styled } from "grainjs";
+@@ -10,6 +10,7 @@ import { FocusLayer } from "app/client/lib/FocusLayer";
+ import { kbFocusHighlighterClass } from "app/client/lib/focusUtils";
+ import { makeT } from "app/client/lib/localization";
+ import { stripLinks } from "app/client/lib/markdown";
 +import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-+
- import concat from "lodash/concat";
- import debounce from "lodash/debounce";
- import identity from "lodash/identity";
-@@ -49,7 +51,7 @@ import noop from "lodash/noop";
+ import { ColumnFilter, NEW_FILTER_JSON } from "app/client/models/ColumnFilter";
+ import { ColumnFilterMenuModel, IFilterCount } from "app/client/models/ColumnFilterMenuModel";
+ import { ColumnRec, ViewFieldRec } from "app/client/models/DocModel";
+@@ -34,7 +35,9 @@ import { ChoiceOptions } from "app/client/widgets/ChoiceTextBox";
+ import { choiceToken } from "app/client/widgets/ChoiceToken";
+ import { CellValue } from "app/common/DocActions";
+ import { IRelativeDateSpec, isEquivalentFilter, isRelativeBound } from "app/common/FilterState";
+-import { extractTypeFromColType, isDateLikeType, isList, isNumberType, isRefListType } from "app/common/gristTypes";
++import {
++  extractTypeFromColType, isDateLikeType, isList, isNumberType, isRefListType, isTimeType,
++} from "app/common/gristTypes";
+ import { formatRelBounds } from "app/common/RelativeDates";
+ import { createFormatter } from "app/common/ValueFormatter";
+ import { UIRowId } from "app/plugin/GristAPI";
+@@ -49,7 +52,7 @@ import noop from "lodash/noop";
  import partition from "lodash/partition";
  import some from "lodash/some";
  import tail from "lodash/tail";
@@ -1064,7 +1250,7 @@ index 7892424aa..a09f79c50 100644
  
  const t = makeT("ColumnFilterMenu");
  
-@@ -74,7 +76,7 @@ export type IColumnFilterViewType = "listView" | "calendarView";
+@@ -74,7 +77,7 @@ export type IColumnFilterViewType = "listView" | "calendarView";
  /**
   * Returns the DOM content for the column filter menu.
   *
@@ -1073,7 +1259,17 @@ index 7892424aa..a09f79c50 100644
   */
  export function columnFilterMenu(owner: IDisposableOwner, opts: IFilterMenuOptions): HTMLElement {
    const { model, doCancel, doSave, onClose, renderValue, valueParser, showAllFiltersButton,
-@@ -660,7 +662,7 @@ export interface ICreateFilterMenuParams extends IColumnFilterMenuOptions {
+@@ -98,7 +101,8 @@ export function columnFilterMenu(owner: IDisposableOwner, opts: IFilterMenuOptio
+ 
+   const isAboveLimitObs = Computed.create(owner, use => use(model.valuesBeyondLimit).length > 0);
+   const isSearchingObs = Computed.create(owner, use => Boolean(use(searchValueObs)));
+-  const showRangeFilter = isNumberType(columnFilter.columnType) || isDateLikeType(columnFilter.columnType);
++  const showRangeFilter = isNumberType(columnFilter.columnType) || isDateLikeType(columnFilter.columnType) ||
++    isTimeType(columnFilter.columnType);
+   const isDateFilter = isDateLikeType(columnFilter.columnType);
+   const selectedBoundObs = Observable.create<"min" | "max" | null>(owner, null);
+   const viewTypeObs = Computed.create<IColumnFilterViewType>(owner,
+@@ -660,7 +664,7 @@ export interface ICreateFilterMenuParams extends IColumnFilterMenuOptions {
  }
  
  /**
@@ -1082,7 +1278,16 @@ index 7892424aa..a09f79c50 100644
   */
  export function createFilterMenu(params: ICreateFilterMenuParams) {
    const {
-@@ -940,7 +942,7 @@ export function attachColumnFilterMenu(
+@@ -696,7 +700,7 @@ export function createFilterMenu(params: ICreateFilterMenuParams) {
+   // 0.499 and press enter, the input now shows 50% and there's no way to know what is the actual
+   // underlying value. Maybe worse, both 0.499 and 0.495 format to 50% but they can have different
+   // effects depending on data. Hence as of writing better to keep it only for Date.
+-  const valueFormatter = isDateLikeType(visibleColumnType) ?
++  const valueFormatter = isDateLikeType(visibleColumnType) || isTimeType(visibleColumnType) ?
+     (val: any) => colFormatter.formatAny(val) : undefined;
+ 
+   function getFilterFunc(col: ViewFieldRec | ColumnRec, colFilter: ColumnFilterFunc | null) {
+@@ -940,7 +944,7 @@ export function attachColumnFilterMenu(
    return (elem) => {
      const instance = filterInfo.viewSection.viewInstance();
      if (instance?.createFilterMenu) { // Should be set if using BaseView
@@ -1092,15 +1297,19 @@ index 7892424aa..a09f79c50 100644
      }
    };
 diff --git a/app/client/ui/ColumnTitle.ts b/app/client/ui/ColumnTitle.ts
-index e50910a96..1ce3d7815 100644
+index e50910a96..2cc550f7c 100644
 --- a/app/client/ui/ColumnTitle.ts
 +++ b/app/client/ui/ColumnTitle.ts
-@@ -14,9 +14,11 @@ import { theme, vars } from "app/client/ui2018/cssVars";
- import { icon } from "app/client/ui2018/icons";
- import { menuCssClass } from "app/client/ui2018/menus";
- 
+@@ -3,6 +3,7 @@ import * as commands from "app/client/components/commands";
+ import { copyToClipboard } from "app/client/lib/clipboardUtils";
+ import { FocusLayer } from "app/client/lib/FocusLayer";
+ import { makeT } from "app/client/lib/localization";
 +import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-+
+ import { setTestState } from "app/client/lib/testState";
+ import { ViewFieldRec } from "app/client/models/DocModel";
+ import { LIMITED_COLUMN_OPTIONS } from "app/client/ui/FieldConfig";
+@@ -16,7 +17,7 @@ import { menuCssClass } from "app/client/ui2018/menus";
+ 
  import { Computed, dom, IKnockoutReadObservable, makeTestId, Observable, styled } from "grainjs";
  import * as ko from "knockout";
 -import { IOpenController, PopupControl, setPopupToCreateDom } from "popweasel";
@@ -1108,7 +1317,7 @@ index e50910a96..1ce3d7815 100644
  
  const testId = makeTestId("test-column-title-");
  const t = makeT("ColumnTitle");
-@@ -57,7 +59,7 @@ export function buildRenameColumn(options: IColumnTitleOptions) {
+@@ -57,7 +58,7 @@ export function buildRenameColumn(options: IColumnTitleOptions) {
          }
        }));
      };
@@ -1117,6 +1326,26 @@ index e50910a96..1ce3d7815 100644
        placement: "bottom-start",
        trigger: [trigger],
        attach: "body",
+diff --git a/app/client/ui/GridViewMenus.ts b/app/client/ui/GridViewMenus.ts
+index dc4830168..ad03e4d43 100644
+--- a/app/client/ui/GridViewMenus.ts
++++ b/app/client/ui/GridViewMenus.ts
+@@ -48,6 +48,7 @@ export function translateColumnTypeLabel(label: string): string {
+     case "Toggle": return t("Toggle");
+     case "Date": return t("Date");
+     case "DateTime": return t("DateTime");
++    case "Time": return t("Time");
+     case "Choice": return t("Choice");
+     case "Choice List": return t("Choice List");
+     case "Reference": return t("Reference");
+@@ -77,6 +78,7 @@ export function getColumnTypes(gristDoc: GristDoc, tableId: string, pure = false
+     "Bool",
+     "Date",
+     `DateTime:${gristDoc.docModel.docInfoRow.timezone()}`,
++    "Time",
+     "Choice",
+     "ChoiceList",
+     `Ref:${tableId}`,
 diff --git a/app/client/ui/LeftPanelCommon.ts b/app/client/ui/LeftPanelCommon.ts
 index a6e063fd7..8ef92e485 100644
 --- a/app/client/ui/LeftPanelCommon.ts
@@ -1138,22 +1367,26 @@ index a6e063fd7..8ef92e485 100644
  `);
  
 diff --git a/app/client/ui/NotifyUI.ts b/app/client/ui/NotifyUI.ts
-index e6af4d89c..d4f15916a 100644
+index e6af4d89c..00de3c4d5 100644
 --- a/app/client/ui/NotifyUI.ts
 +++ b/app/client/ui/NotifyUI.ts
-@@ -14,8 +14,10 @@ import { menuCssClass } from "app/client/ui2018/menus";
- import { Memo, MemoKind } from "app/common/ACLPermissions";
+@@ -1,5 +1,6 @@
+ import { beaconOpenMessage, IBeaconOpenOptions } from "app/client/lib/helpScout";
+ import { makeT } from "app/client/lib/localization";
++import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
+ import { logUpsellShown } from "app/client/lib/upsellTelemetry";
+ import { AppModel } from "app/client/models/AppModel";
+ import { ConnectState } from "app/client/models/ConnectState";
+@@ -15,7 +16,7 @@ import { Memo, MemoKind } from "app/common/ACLPermissions";
  import { commonUrls } from "app/common/gristUrls";
  
-+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-+
  import { dom, makeTestId, styled } from "grainjs";
 -import { cssMenu, defaultMenuOptions, IOpenController, setPopupToCreateDom } from "popweasel";
 +import { cssMenu, defaultMenuOptions, IOpenController } from "popweasel";
  
  const t = makeT("NotifyUI");
  
-@@ -166,7 +168,7 @@ export function buildNotifyMenuButton(notifier: Notifier, appModel: AppModel | n
+@@ -166,7 +167,7 @@ export function buildNotifyMenuButton(notifier: Notifier, appModel: AppModel | n
      cssHoverCircle({ style: `margin: 5px;` },
        dom.domComputed(connectState, state => buildConnectStateButton(state)),
        (elem) => {
@@ -1163,26 +1396,20 @@ index e6af4d89c..d4f15916a 100644
        },
        hoverTooltip("Notifications", { key: "topBarBtnTooltip" }),
 diff --git a/app/client/ui/OnBoardingPopups.ts b/app/client/ui/OnBoardingPopups.ts
-index 36ada979a..77fea4082 100644
+index 36ada979a..56927ef5f 100644
 --- a/app/client/ui/OnBoardingPopups.ts
 +++ b/app/client/ui/OnBoardingPopups.ts
-@@ -23,7 +23,7 @@
+@@ -23,8 +23,9 @@
   */
  
  import { FocusLayer } from "app/client/lib/FocusLayer";
 -import { makeT } from "app/client/lib/localization";
 +import { isRtlInterface, makeT } from "app/client/lib/localization";
  import * as Mousetrap from "app/client/lib/Mousetrap";
++import { rtlPlacement } from "app/client/lib/rtlPlacement";
  import { reportError } from "app/client/models/errors";
  import { urlState } from "app/client/models/gristUrlState";
-@@ -33,6 +33,7 @@ import { theme, vars } from "app/client/ui2018/cssVars";
- import { delay } from "app/common/delay";
- import { IGristUrlState } from "app/common/gristUrls";
- 
-+import { rtlPlacement } from "app/client/lib/rtlPlacement";
- import { createPopper, Placement } from "@popperjs/core";
- import { Disposable, dom, DomElementArg, Holder, makeTestId, Observable, styled, svg } from "grainjs";
- import range from "lodash/range";
+ import { cssBigIcon, cssCloseButton } from "app/client/ui/ExampleCard";
 @@ -218,10 +219,13 @@ class OnBoardingPopupsCtl extends Disposable {
      document.body.appendChild(content);
      this._addFocusLayer(content);
@@ -1321,15 +1548,19 @@ index c956a279f..e807c31a6 100644
  `);
  const cssPanelOpener = styled(icon, `
 diff --git a/app/client/ui/PageWidgetPicker.ts b/app/client/ui/PageWidgetPicker.ts
-index 81aa6b96c..da8725cbc 100644
+index 81aa6b96c..3948d1c0f 100644
 --- a/app/client/ui/PageWidgetPicker.ts
 +++ b/app/client/ui/PageWidgetPicker.ts
-@@ -39,9 +39,11 @@ import {
-   select,
-   styled,
- } from "grainjs";
+@@ -8,6 +8,7 @@ import {
+ import { FocusLayer } from "app/client/lib/FocusLayer";
+ import { focusAdjacentFocusable, kbFocusHighlighterClass, trapTabKey } from "app/client/lib/focusUtils";
+ import { makeT } from "app/client/lib/localization";
 +import { rtlPlacement, rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-+
+ import { reportError } from "app/client/models/AppModel";
+ import { ColumnRec, TableRec, ViewSectionRec } from "app/client/models/DocModel";
+ import { linkId, NoLink } from "app/client/ui/selectBy";
+@@ -41,7 +42,7 @@ import {
+ } from "grainjs";
  import without from "lodash/without";
  import Popper from "popper.js";
 -import { IOpenController, popupOpen, setPopupToCreateDom } from "popweasel";
@@ -1337,7 +1568,7 @@ index 81aa6b96c..da8725cbc 100644
  
  const t = makeT("PageWidgetPicker");
  
-@@ -181,7 +183,7 @@ export function attachPageWidgetPicker(elem: HTMLElement, gristDoc: GristDoc, on
+@@ -181,7 +182,7 @@ export function attachPageWidgetPicker(elem: HTMLElement, gristDoc: GristDoc, on
    // code).
    options.placement = "left";
    const domCreator = (ctl: IOpenController) => buildPageWidgetPicker(ctl, gristDoc, onSave, options);
@@ -1346,7 +1577,7 @@ index 81aa6b96c..da8725cbc 100644
      placement: "left",
      trigger: ["click"],
      attach: "body",
-@@ -194,7 +196,7 @@ export function openPageWidgetPicker(elem: HTMLElement, gristDoc: GristDoc, onSa
+@@ -194,7 +195,7 @@ export function openPageWidgetPicker(elem: HTMLElement, gristDoc: GristDoc, onSa
    options: IOptions = {}) {
    popupOpen(elem, ctl => buildPageWidgetPicker(
      ctl, gristDoc, onSave, options,
@@ -1356,21 +1587,27 @@ index 81aa6b96c..da8725cbc 100644
  
  // Builds a picker to stick into the popup. Takes care of setting up the initial selected value and
 diff --git a/app/client/ui/RenameDocModal.ts b/app/client/ui/RenameDocModal.ts
-index b6115f620..08769160d 100644
+index b6115f620..361299afd 100644
 --- a/app/client/ui/RenameDocModal.ts
 +++ b/app/client/ui/RenameDocModal.ts
-@@ -20,7 +20,9 @@ import {
+@@ -1,6 +1,7 @@
+ import { domAsync } from "app/client/lib/domAsync";
+ import { loadEmojiPicker } from "app/client/lib/imports";
+ import { makeT } from "app/client/lib/localization";
++import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
+ import { HomeModel } from "app/client/models/HomeModel";
+ import { buildDocIcon, getDefaultIconColors } from "app/client/ui/DocIcon";
+ import { textarea } from "app/client/ui/inputs";
+@@ -20,7 +21,7 @@ import {
    Observable,
    styled,
  } from "grainjs";
 -import { defaultMenuOptions, setPopupToCreateDom } from "popweasel";
-+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-+
 +import { defaultMenuOptions } from "popweasel";
  
  const t = makeT("RenameDocModal");
  
-@@ -108,7 +110,7 @@ class RenameDocModal extends Disposable {
+@@ -108,7 +109,7 @@ class RenameDocModal extends Disposable {
              textButton(
                cssIconAndLabel(icon("Pencil"), t("Choose color")),
                (el) => {
@@ -1379,7 +1616,7 @@ index b6115f620..08769160d 100644
                    el,
                    ctl =>
                      buildColorPicker(ctl, {
-@@ -134,7 +136,7 @@ class RenameDocModal extends Disposable {
+@@ -134,7 +135,7 @@ class RenameDocModal extends Disposable {
              textButton(
                cssIconAndLabel(icon("Smiley"), t("Choose icon"), testId("choose-icon")),
                (el) => {
@@ -1402,15 +1639,18 @@ index 4b59e833f..1e8c3f52f 100644
  
  const cssTopBarUndoBtn = styled(cssTopBarBtn, `
 diff --git a/app/client/ui/TriggerFormulas.ts b/app/client/ui/TriggerFormulas.ts
-index aef7d332c..5661c7521 100644
+index aef7d332c..ae3d9b41c 100644
 --- a/app/client/ui/TriggerFormulas.ts
 +++ b/app/client/ui/TriggerFormulas.ts
-@@ -14,9 +14,11 @@ import { isEmptyList, RecalcWhen } from "app/common/gristTypes";
- import { nativeCompare } from "app/common/gutil";
- import { decodeObject, encodeObject } from "app/plugin/objtypes";
- 
+@@ -1,5 +1,6 @@
+ import { lockFocusUntilRemoved } from "app/client/lib/focusUtils";
+ import { makeT } from "app/client/lib/localization";
 +import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-+
+ import { reportError } from "app/client/models/errors";
+ import { cssRow } from "app/client/ui/RightPanelStyles";
+ import { shadowScroll } from "app/client/ui/shadowScroll";
+@@ -16,7 +17,7 @@ import { decodeObject, encodeObject } from "app/plugin/objtypes";
+ 
  import { Computed, dom, IDisposableOwner, MultiHolder, Observable, styled } from "grainjs";
  import isEqual from "lodash/isEqual";
 -import { cssMenu, cssMenuItem, defaultMenuOptions, IOpenController, setPopupToCreateDom } from "popweasel";
@@ -1418,7 +1658,7 @@ index aef7d332c..5661c7521 100644
  
  import type { ColumnRec } from "app/client/models/entities/ColumnRec";
  import type { TableRec } from "app/client/models/entities/TableRec";
-@@ -124,7 +126,7 @@ export function buildFormulaTriggers(owner: MultiHolder, column: ColumnRec, opti
+@@ -124,7 +125,7 @@ export function buildFormulaTriggers(owner: MultiHolder, column: ColumnRec, opti
            testId("field-triggers-select"),
            dom.cls("disabled", use => !!options.disabled && use(options.disabled)),
            (elem) => {
@@ -1659,22 +1899,27 @@ index 3b0099b86..b92ffd3e2 100644
 -  font-weight: 600;
 -`);
 diff --git a/app/client/ui/WidgetTitle.ts b/app/client/ui/WidgetTitle.ts
-index 5a2127736..737e39d42 100644
+index 5a2127736..c30850d9e 100644
 --- a/app/client/ui/WidgetTitle.ts
 +++ b/app/client/ui/WidgetTitle.ts
-@@ -11,8 +11,10 @@ import { icon } from "app/client/ui2018/icons";
- import { menuCssClass } from "app/client/ui2018/menus";
+@@ -1,6 +1,7 @@
+ import * as commands from "app/client/components/commands";
+ import { FocusLayer } from "app/client/lib/FocusLayer";
+ import { makeT } from "app/client/lib/localization";
++import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
+ import { ViewSectionRec } from "app/client/models/entities/ViewSectionRec";
+ import { autoGrow } from "app/client/ui/forms";
+ import { cssInput, cssLabel, cssRenamePopup, cssTextArea } from "app/client/ui/RenamePopupStyles";
+@@ -12,7 +13,7 @@ import { menuCssClass } from "app/client/ui2018/menus";
  import { ModalControl } from "app/client/ui2018/modals";
  
-+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-+
  import { Computed, dom, DomElementArg, makeTestId, Observable, styled } from "grainjs";
 -import { IOpenController, IPopupOptions, PopupControl, setPopupToCreateDom } from "popweasel";
 +import { IOpenController, IPopupOptions, PopupControl } from "popweasel";
  
  const testId = makeTestId("test-widget-title-");
  const t = makeT("WidgetTitle");
-@@ -105,7 +107,7 @@ function buildRenamableTitle(
+@@ -105,7 +106,7 @@ function buildRenamableTitle(
              }));
            });
          }
@@ -1684,15 +1929,19 @@ index 5a2127736..737e39d42 100644
              ctl.onDispose(() => isEditing.set(false));
            }
 diff --git a/app/client/ui/searchDropdown.ts b/app/client/ui/searchDropdown.ts
-index d9f9690c6..870f335bf 100644
+index d9f9690c6..fd4cfcb48 100644
 --- a/app/client/ui/searchDropdown.ts
 +++ b/app/client/ui/searchDropdown.ts
-@@ -10,9 +10,11 @@ import { theme, vars } from "app/client/ui2018/cssVars";
- import { icon } from "app/client/ui2018/icons";
- import { menuDivider } from "app/client/ui2018/menus";
- 
+@@ -5,6 +5,7 @@
+ import { ACIndexImpl, ACIndexOptions, ACItem, buildHighlightedDom, HighlightFunc,
+   normalizeText } from "app/client/lib/ACIndex";
+ import { makeT } from "app/client/lib/localization";
 +import { rtlSetPopupToFunc } from "app/client/lib/rtlPlacement";
-+
+ import { getOptionFull, SimpleList } from "app/client/lib/simpleList";
+ import { theme, vars } from "app/client/ui2018/cssVars";
+ import { icon } from "app/client/ui2018/icons";
+@@ -12,7 +13,7 @@ import { menuDivider } from "app/client/ui2018/menus";
+ 
  import { Disposable, dom, DomElementMethod, IOptionFull, makeTestId, Observable, styled } from "grainjs";
  import mergeWith from "lodash/mergeWith";
 -import { cssMenuItem, defaultMenuOptions, IOpenController, IPopupOptions, setPopupToFunc } from "popweasel";
@@ -1700,7 +1949,7 @@ index d9f9690c6..870f335bf 100644
  
  const t = makeT("searchDropdown");
  
-@@ -82,7 +84,7 @@ export function dropdownWithSearch<T>(options: IDropdownWithSearchOptions<T>): D
+@@ -82,7 +83,7 @@ export function dropdownWithSearch<T>(options: IDropdownWithSearchOptions<T>): D
        {}, defaultMenuOptions, options.popupOptions,
        (_objValue: any, srcValue: any) => Array.isArray(srcValue) ? srcValue : undefined,
      );
@@ -1749,22 +1998,25 @@ index b405b12f0..238e6dae2 100644
            (ctl) => {
              logTelemetryEvent("viewedTip", { full: { tipName: tip } });
 diff --git a/app/client/ui2018/ColorSelect.ts b/app/client/ui2018/ColorSelect.ts
-index 533ac37ff..c2e142c1d 100644
+index 533ac37ff..299cd07a6 100644
 --- a/app/client/ui2018/ColorSelect.ts
 +++ b/app/client/ui2018/ColorSelect.ts
-@@ -9,8 +9,10 @@ import { gristFloatingMenuClass } from "app/client/ui2018/menus";
- import { cssSelectBtn } from "app/client/ui2018/select";
+@@ -1,4 +1,5 @@
+ import { makeT } from "app/client/lib/localization";
++import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
+ import { basicButton, primaryButton } from "app/client/ui2018/buttons";
+ import { isLight, swatches } from "app/client/ui2018/ColorPalette";
+ import { testId, theme, vars } from "app/client/ui2018/cssVars";
+@@ -10,7 +11,7 @@ import { cssSelectBtn } from "app/client/ui2018/select";
  import { isValidHex } from "app/common/gutil";
  
-+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-+
  import { BindableValue, Computed, Disposable, dom, DomElementArg, Observable, onKeyDown, styled } from "grainjs";
 -import { defaultMenuOptions, IOpenController, setPopupToCreateDom } from "popweasel";
 +import { defaultMenuOptions, IOpenController } from "popweasel";
  
  const t = makeT("ColorSelect");
  
-@@ -104,7 +106,7 @@ export function colorSelect(
+@@ -104,7 +105,7 @@ export function colorSelect(
      onOpen?.();
      return buildColorPicker(ctl, { styleOptions, onSave, onRevert });
    };
@@ -1773,7 +2025,7 @@ index 533ac37ff..c2e142c1d 100644
  
    return selectBtn;
  }
-@@ -141,7 +143,7 @@ export function colorButton(options: ColorButtonOptions): Element {
+@@ -141,7 +142,7 @@ export function colorButton(options: ColorButtonOptions): Element {
  
    const domCreator = (ctl: IOpenController) =>
      buildColorPicker(ctl, colorPickerOptions, colorPickerDomArgs);
@@ -1819,20 +2071,18 @@ index ac1b0d738..d50241fd0 100644
              cssHideForNarrowScreen.cls(""),
            ),
 diff --git a/app/client/ui2018/menus.ts b/app/client/ui2018/menus.ts
-index cfb42212f..b2b9c52ef 100644
+index cfb42212f..abb55298a 100644
 --- a/app/client/ui2018/menus.ts
 +++ b/app/client/ui2018/menus.ts
-@@ -1,8 +1,9 @@
+@@ -1,6 +1,7 @@
  import { MenuCommand } from "app/client/components/commandList";
  import { FocusLayer } from "app/client/lib/FocusLayer";
 -import { makeT } from "app/client/lib/localization";
 +import { isRtlInterface, makeT } from "app/client/lib/localization";
++import { rtlPlacement, rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
  import { testPendingMenuActions } from "app/client/lib/testPendingOps";
  import { NeedUpgradeError, reportError } from "app/client/models/errors";
-+import { rtlPlacement, rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
  import { textButton } from "app/client/ui2018/buttons";
- import { cssCheckboxSquare, cssLabel, cssLabelText } from "app/client/ui2018/checkbox";
- import { testId, theme, vars } from "app/client/ui2018/cssVars";
 @@ -21,6 +22,15 @@ import { uniqueId } from "underscore";
  
  const t = makeT("menus");
@@ -1895,17 +2145,19 @@ index cfb42212f..b2b9c52ef 100644
  `);
  
  const cssSubMenuElem = styled("div", `
-@@ -431,7 +448,8 @@ export function multiSelect<T>(selectedOptions: MutableObsArray<T>,
+@@ -431,7 +448,10 @@ export function multiSelect<T>(selectedOptions: MutableObsArray<T>,
      ),
      icon("Dropdown"),
      (elem) => {
 -      weasel.setPopupToCreateDom(elem, ctl => buildMultiSelectMenu(ctl), weasel.defaultMenuOptions);
 +      // Pin the un-mirrored anchor: rtlSetPopupToCreateDom mirrors it once here.
-+      rtlSetPopupToCreateDom(elem, ctl => buildMultiSelectMenu(ctl), { ...weasel.defaultMenuOptions, placement: "bottom-start" });
++      rtlSetPopupToCreateDom(elem, ctl => buildMultiSelectMenu(ctl), {
++        ...weasel.defaultMenuOptions, placement: "bottom-start",
++      });
      },
      dom.style("border", (use) => {
        return options.error && use(options.error) ?
-@@ -487,11 +505,13 @@ export function inputMenu(createFunc: weasel.MenuCreateFunc, options?: weasel.IM
+@@ -487,11 +507,13 @@ export function inputMenu(createFunc: weasel.MenuCreateFunc, options?: weasel.IM
        }
      });
    }
@@ -1921,7 +2173,7 @@ index cfb42212f..b2b9c52ef 100644
  }
  
  // A menu item that leads to the billing page if the desired operation requires an upgrade.
-@@ -574,7 +594,9 @@ export function listOfMenuItems(items: () => DomElementArg[]) {
+@@ -574,7 +596,9 @@ export function listOfMenuItems(items: () => DomElementArg[]) {
    return menu(
      items,
      {
@@ -1931,7 +2183,7 @@ index cfb42212f..b2b9c52ef 100644
        menuCssClass: _menu.className + " " + gristFloatingMenuClass,
        menuWrapCssClass: cssMenuWrapElem.className,
        stretchToSelector: `.${cssSelectBtn.className}`,
-@@ -731,7 +753,7 @@ export const menuDivider = styled(weasel.cssMenuDivider, `
+@@ -731,7 +755,7 @@ export const menuDivider = styled(weasel.cssMenuDivider, `
  
  export const menuIcon = styled(icon, `
    flex: none;
@@ -1940,7 +2192,7 @@ index cfb42212f..b2b9c52ef 100644
  `);
  
  const cssSelectMenuElem = styled(cssMenuElem, `
-@@ -781,15 +803,15 @@ export const cssOptionRow = styled("span", `
+@@ -781,15 +805,15 @@ export const cssOptionRow = styled("span", `
  const cssOptionRowLoadingSpinner = styled("div", `
    display: flex;
    align-items: center;
@@ -1959,7 +2211,7 @@ index cfb42212f..b2b9c52ef 100644
    flex: none;
  
    .${weasel.cssMenuItem.className}-sel & {
-@@ -832,7 +854,7 @@ const cssInlineCollapseIcon = styled(icon, `
+@@ -832,7 +856,7 @@ const cssInlineCollapseIcon = styled(icon, `
  
  const cssCollapseIcon = styled(icon, `
    position: absolute;
@@ -1968,7 +2220,7 @@ index cfb42212f..b2b9c52ef 100644
    top: calc(50% - 8px);
    pointer-events: none;
    background-color: ${theme.selectButtonFg};
-@@ -857,9 +879,9 @@ export const cssMenuItemCmd = styled("div", `
+@@ -857,9 +881,9 @@ export const cssMenuItemCmd = styled("div", `
  `);
  
  export const cssCmdKey = styled("span", `
@@ -1980,7 +2232,7 @@ index cfb42212f..b2b9c52ef 100644
  
    .${weasel.cssMenuItem.className}-sel > & {
      color: ${theme.menuItemIconSelectedFg};
-@@ -877,7 +899,7 @@ const cssAnnotateMenuItem = styled("span", `
+@@ -877,7 +901,7 @@ const cssAnnotateMenuItem = styled("span", `
    font-size: 8px;
    vertical-align: super;
    margin-top: -4px;
@@ -1989,7 +2241,7 @@ index cfb42212f..b2b9c52ef 100644
    font-weight: bold;
  
    .${weasel.cssMenuItem.className}-sel > & {
-@@ -911,7 +933,7 @@ const cssCheckboxLabel = styled(cssLabel, `
+@@ -911,7 +935,7 @@ const cssCheckboxLabel = styled(cssLabel, `
  `);
  
  const cssCheckboxText = styled(cssLabelText, `
@@ -1999,15 +2251,17 @@ index cfb42212f..b2b9c52ef 100644
    white-space: pre;
  `);
 diff --git a/app/client/ui2018/modals.ts b/app/client/ui2018/modals.ts
-index 835dc60d7..371b24505 100644
+index 835dc60d7..8345e18ae 100644
 --- a/app/client/ui2018/modals.ts
 +++ b/app/client/ui2018/modals.ts
-@@ -1,4 +1,5 @@
+@@ -1,6 +1,7 @@
  import { FocusLayer } from "app/client/lib/FocusLayer";
-+import { rtlPlacement } from "app/client/lib/rtlPlacement";
  import { enableTabTrap, kbFocusHighlighterClass, lockFocusUntilRemoved } from "app/client/lib/focusUtils";
  import { makeT } from "app/client/lib/localization";
++import { rtlPlacement } from "app/client/lib/rtlPlacement";
  import { reportError } from "app/client/models/errors";
+ import { cssInput } from "app/client/ui/cssInput";
+ import { prepareForTransition, TransitionWatcher } from "app/client/ui/transitions";
 @@ -588,6 +589,8 @@ export function modalTooltip(
    domCreator: (ctl: IOpenController) => DomElementArg,
    options: IPopupOptions = {},
@@ -2052,26 +2306,26 @@ index ace277b4e..d9b59a8d1 100644
          // Close if clicking into the background. (The default modal's behavior for this isn't
          // triggered because our content covers the whole screen.)
 diff --git a/app/client/widgets/DateEditor.ts b/app/client/widgets/DateEditor.ts
-index 49b75d29f..734bf9a1f 100644
+index 49b75d29f..9ed5723b7 100644
 --- a/app/client/widgets/DateEditor.ts
 +++ b/app/client/widgets/DateEditor.ts
 @@ -1,9 +1,20 @@
  import { CommandGroup, createGroup } from "app/client/components/commands";
  import { loadScript } from "app/client/lib/loadScript";
  import { detectCurrentLang } from "app/client/lib/localization";
-+import { JalaliPickerOptions, buildJalaliPicker } from "app/client/ui/JalaliDatePicker";
++import { buildJalaliPicker, JalaliPickerOptions } from "app/client/ui/JalaliDatePicker";
  import { FieldOptions } from "app/client/widgets/NewBaseEditor";
  import { NTextEditor } from "app/client/widgets/NTextEditor";
  import { CellValue } from "app/common/DocActions";
 +import {
 +  formatJalaliDatePart,
-+  gregorianToJalali,
 +  formatJalaliMoment,
++  gregorianToJalali,
++  JalaliDate,
 +  jalaliFormatOptions,
 +  jalaliWeekdayIndex,
-+  JalaliDate,
-+  splitDateFormat,
 +  shouldUseJalali,
++  splitDateFormat,
 +} from "app/common/jalali";
  import { parseDate, TWO_DIGIT_YEAR_THRESHOLD } from "app/common/parseDate";
  
@@ -2098,11 +2352,17 @@ index 49b75d29f..734bf9a1f 100644
  
    constructor(
      options: FieldOptions,
-@@ -37,13 +56,14 @@ export class DateEditor extends NTextEditor {
+@@ -37,13 +56,20 @@ export class DateEditor extends NTextEditor {
  
      // Update moment format string to represent a date unambiguously.
      this.safeFormat = makeFullMomentFormat(this._dateFormat || "");
-+    this.jalali = shouldUseJalali(this.options.field.widgetOptionsJson.peek().jalali);
++    // A per-column choice (widget option `jalali`) still wins; otherwise the document's locale
++    // decides, the same way the display path reads it. Falling back to the interface language
++    // or a document-wide hint made typed dates parse on the wrong calendar whenever the
++    // document locale was not picked up (e.g. English UI over a Persian document).
++    this.jalali = shouldUseJalali(
++      this.options.field.widgetOptionsJson.peek().jalali,
++      this.options.field.documentSettings?.peek()?.locale);
  
      // Set placeholder to current date(time), unless in read-only mode.
      if (!options.readonly) {
@@ -2114,7 +2374,7 @@ index 49b75d29f..734bf9a1f 100644
        this.textInput.setAttribute("placeholder", placeholder);
      }
  
-@@ -60,8 +80,12 @@ export class DateEditor extends NTextEditor {
+@@ -60,8 +86,12 @@ export class DateEditor extends NTextEditor {
          datepickerFocus: () => { this._allowKeyboardNav(true); },
        };
        const datepickerCommandGroup = this.autoDispose(createGroup(datepickerCommands, this, true));
@@ -2129,7 +2389,7 @@ index 49b75d29f..734bf9a1f 100644
      }
    }
  
-@@ -69,6 +93,7 @@ export class DateEditor extends NTextEditor {
+@@ -69,6 +99,7 @@ export class DateEditor extends NTextEditor {
      const timestamp = parseDate(this.textInput.value, {
        dateFormat: this.safeFormat,
        timezone: this.timezone,
@@ -2137,7 +2397,7 @@ index 49b75d29f..734bf9a1f 100644
      });
      return timestamp !== null ? timestamp : this.textInput.value;
    }
-@@ -76,22 +101,94 @@ export class DateEditor extends NTextEditor {
+@@ -76,22 +107,94 @@ export class DateEditor extends NTextEditor {
    // Moment value formatting helper.
    protected formatValue(value: CellValue, formatString: string | undefined, shouldFallBackToValue: boolean) {
      if (typeof value === "number" && formatString) {
@@ -2215,7 +2475,7 @@ index 49b75d29f..734bf9a1f 100644
 +  /** Formats a Jalali date with this column's own format, e.g. "۱۴۰۵-۰۹-۰۶". */
 +  private _formatJalali(j: JalaliDate): string {
 +    const weekday = jalaliWeekdayIndex(j.jy, j.jm, j.jd);
-+    const {date} = splitDateFormat(this.safeFormat);
++    const { date } = splitDateFormat(this.safeFormat);
 +    return formatJalaliDatePart(j, weekday, date, jalaliFormatOptions());
 +  }
 +
@@ -2228,7 +2488,7 @@ index 49b75d29f..734bf9a1f 100644
      }
 +    const text = this.textInput.value;
 +    if (!text) { return null; }
-+    const timestamp = parseDate(text, {dateFormat: this.safeFormat, timezone: this.timezone, jalali: true});
++    const timestamp = parseDate(text, { dateFormat: this.safeFormat, timezone: this.timezone, jalali: true });
 +    if (timestamp === null) { return null; }
 +    const time = moment.tz(timestamp * 1000, this.timezone);
 +    return gregorianToJalali(time.year(), time.month() + 1, time.date());
@@ -2236,7 +2496,7 @@ index 49b75d29f..734bf9a1f 100644
  
    // Attach the datepicker.
 diff --git a/app/client/widgets/DateTextBox.js b/app/client/widgets/DateTextBox.js
-index fc7ed421c..c70e03986 100644
+index fc7ed421c..055486650 100644
 --- a/app/client/widgets/DateTextBox.js
 +++ b/app/client/widgets/DateTextBox.js
 @@ -14,6 +14,10 @@ const {cssTextInput} = require("app/client/ui2018/editableLabel");
@@ -2296,9 +2556,9 @@ index fc7ed421c..c70e03986 100644
 +    )),
 +    cssRow(dom("span.jjp-toggle-hint", kd.text(() =>
 +      (this.jalali() === null || this.jalali() === undefined) ?
-+      t("Follows the document language. Dates are always stored as real dates; only how they are " +
++        t("Follows the document language. Dates are always stored as real dates; only how they are " +
 +        "shown and typed changes.") :
-+      t("Set for this column only; it overrides the document language.")))
++        t("Set for this column only; it overrides the document language.")))
 +    )
 +  );
 +};
@@ -2396,7 +2656,7 @@ index cb0bd6bc9..66381db14 100644
  
  const cssLabel = styled("div", `
 diff --git a/app/client/widgets/UserType.ts b/app/client/widgets/UserType.ts
-index 0cc95e429..10f86e5c7 100644
+index 0cc95e429..528835eb4 100644
 --- a/app/client/widgets/UserType.ts
 +++ b/app/client/widgets/UserType.ts
 @@ -2,6 +2,17 @@
@@ -2489,15 +2749,6 @@ index 0cc95e429..10f86e5c7 100644
            wrap: undefined,
            maxDecimals: undefined,
            numMode: undefined,
-@@ -134,7 +145,7 @@ export const typeDefs: any = {
-         editCons: "TextEditor",
-         icon: "FieldTextbox",
-         options: {
--          alignment: "center",
-+          alignment: rtlDefault("center", "right"),
-           wrap: undefined,
-         },
-       },
 @@ -164,7 +175,9 @@ export const typeDefs: any = {
          options: {
            dateFormat: "YYYY-MM-DD",
@@ -2509,17 +2760,34 @@ index 0cc95e429..10f86e5c7 100644
          },
        },
      },
-@@ -183,7 +196,8 @@ export const typeDefs: any = {
+@@ -183,7 +196,25 @@ export const typeDefs: any = {
            timeFormat: "h:mma",
            isCustomDateFormat: false,
            isCustomTimeFormat: false,
 -          alignment: "left",
 +          alignment: rtlDefault("center", "left"),
 +          jalali: null,               // See the Date widget above.
++        },
++      },
++    },
++    default: "TextBox",
++  },
++  Time: {
++    label: "Time",
++    icon: "Clock",
++    widgets: {
++      TextBox: {
++        cons: "TimeTextBox",
++        editCons: "TimeEditor",
++        icon: "FieldTextbox",
++        options: {
++          timeFormat: "HH:mm",
++          alignment: rtlDefault("center", "left"),
++          jalali: null,               // See the Date widget above.
          },
        },
      },
-@@ -198,7 +212,7 @@ export const typeDefs: any = {
+@@ -198,7 +229,7 @@ export const typeDefs: any = {
          editCons: "ChoiceEditor",
          icon: "FieldTextbox",
          options: {
@@ -2528,7 +2796,7 @@ index 0cc95e429..10f86e5c7 100644
            wrap: undefined,
            choices: undefined,
            choiceOptions: undefined,
-@@ -216,7 +230,7 @@ export const typeDefs: any = {
+@@ -216,7 +247,7 @@ export const typeDefs: any = {
          editCons: "ChoiceListEditor",
          icon: "FieldTextbox",
          options: {
@@ -2537,19 +2805,291 @@ index 0cc95e429..10f86e5c7 100644
            wrap: undefined,
            choices: undefined,
            choiceOptions: undefined,
+diff --git a/app/client/widgets/UserTypeImpl.ts b/app/client/widgets/UserTypeImpl.ts
+index be951fccf..e3d80cc0d 100644
+--- a/app/client/widgets/UserTypeImpl.ts
++++ b/app/client/widgets/UserTypeImpl.ts
+@@ -23,6 +23,8 @@ import { ReferenceEditor } from "app/client/widgets/ReferenceEditor";
+ import { ReferenceList } from "app/client/widgets/ReferenceList";
+ import { ReferenceListEditor } from "app/client/widgets/ReferenceListEditor";
+ import { Spinner } from "app/client/widgets/Spinner";
++import { TimeEditor } from "app/client/widgets/TimeEditor";
++import { TimeTextBox } from "app/client/widgets/TimeTextBox";
+ import { ToggleCheckBox, ToggleSwitch } from "app/client/widgets/Toggle";
+ import { typeDefs } from "app/client/widgets/UserType";
+ import { GristType } from "app/plugin/GristData";
+@@ -46,6 +48,8 @@ export const nameToWidget = {
+   Reference: Reference,
+   Switch: ToggleSwitch,
+   ReferenceEditor: ReferenceEditor,
++  TimeTextBox: TimeTextBox,
++  TimeEditor: TimeEditor,
+   ReferenceList: ReferenceList,
+   ReferenceListEditor: ReferenceListEditor,
+   ChoiceTextBox: ChoiceTextBox,
+diff --git a/app/common/ColumnFilterFunc.ts b/app/common/ColumnFilterFunc.ts
+index b044d9d9e..4df8f12ef 100644
+--- a/app/common/ColumnFilterFunc.ts
++++ b/app/common/ColumnFilterFunc.ts
+@@ -1,6 +1,8 @@
+ import { CellValue } from "app/common/DocActions";
+ import { FilterState, IRangeBoundType, isRangeFilter, makeFilterState } from "app/common/FilterState";
+-import { extractInfoFromColType, isDateLikeType, isList, isListType, isNumberType } from "app/common/gristTypes";
++import {
++  extractInfoFromColType, isDateLikeType, isList, isListType, isNumberType, isTimeType,
++} from "app/common/gristTypes";
+ import { isRelativeBound, relativeDateToUnixTimestamp } from "app/common/RelativeDates";
+ import { decodeObject } from "app/plugin/objtypes";
+ 
+@@ -15,7 +17,7 @@ export function makeFilterFunc(state: FilterState,
+   columnType: string = ""): ColumnFilterFunc {
+   if (isRangeFilter(state)) {
+     let { min, max } = state;
+-    if (isNumberType(columnType) || isDateLikeType(columnType)) {
++    if (isNumberType(columnType) || isDateLikeType(columnType) || isTimeType(columnType)) {
+       if (isDateLikeType(columnType)) {
+         const info = extractInfoFromColType(columnType);
+         const timezone = (info.type === "DateTime" && info.timezone) || "utc";
+diff --git a/app/common/Locales.ts b/app/common/Locales.ts
+index d501c2598..9dfb9fc58 100644
+--- a/app/common/Locales.ts
++++ b/app/common/Locales.ts
+@@ -45,10 +45,18 @@ export interface Currency {
+ 
+ export let currencies: readonly Currency[];
+ 
+-// locale-currency package doesn't have South Sudanese pound currency or a default value for Kosovo
++// locale-currency package doesn't have South Sudanese pound currency or a default value for Kosovo.
++// It also has no entry for the Iranian toman (IRT), which Iranians commonly count money in
++// (10 rials = 1 toman), so we add one explicitly.
+ LocaleCurrencyMap.SS = "SSP";
+ LocaleCurrencyMap.XK = "EUR";
+-const currenciesCodes = Object.values(LocaleCurrencyMap);
++const currenciesCodes = [...Object.values(LocaleCurrencyMap), "IRT"];
++
++// Display names that Intl.DisplayNames can't produce (ICU has no IRT entry),
++// and that are worth spelling out in the currency picker.
++const CURRENCY_NAME_OVERRIDES: { [code: string]: string } = {
++  IRT: "Iranian Toman (تومان)",
++};
+ export function getCurrency(code: string) {
+   const currency = LocaleCurrency.getCurrency(code ?? "en-US");
+   // Fallback to USD
+@@ -59,12 +67,12 @@ export function getCurrency(code: string) {
+ try {
+   const currencyDisplay = new Intl.DisplayNames("en", { type: "currency" });
+   currencies = [...new Set(currenciesCodes)].map((code) => {
+-    return { name: currencyDisplay.of(code)!, code };
++    return { name: CURRENCY_NAME_OVERRIDES[code] ?? currencyDisplay.of(code)!, code };
+   });
+ } catch {
+   // Fall back to using the currency code as the display name.
+   currencies = [...new Set(currenciesCodes)].map((code) => {
+-    return { name: code, code };
++    return { name: CURRENCY_NAME_OVERRIDES[code] ?? code, code };
+   });
+ }
+ 
+diff --git a/app/common/NumberFormat.ts b/app/common/NumberFormat.ts
+index 7cf13ed0f..7bf1fc4c5 100644
+--- a/app/common/NumberFormat.ts
++++ b/app/common/NumberFormat.ts
+@@ -38,6 +38,20 @@ export interface NumberFormatOptions extends FormatOptions {
+   currency?: string | null;
+ }
+ 
++// Currencies with no usable symbol from Intl for a Persian document: Iranian rial is rendered
++// by ICU *before* the number (which in a right-to-left cell puts it on the RIGHT of the number),
++// and ICU doesn't know the Iranian toman (IRT) at all. For these two we render the symbol
++// ourselves -- on the LEFT of the number, separated by exactly one space, with the whole pair
++// isolated so it reads left-to-right inside a right-to-left cell.
++export const PERSIAN_CURRENCY_SYMBOLS: { [code: string]: string } = {
++  IRR: "ریال",
++  IRT: "تومان",
++};
++
++// The left-to-right isolate characters used to pin "<symbol> <number>" into one direction.
++export const LRI = "\u2066";   // LEFT-TO-RIGHT ISOLATE
++export const PDI = "\u2069";   // POP DIRECTIONAL ISOLATE
++
+ export function getCurrency(options: NumberFormatOptions, docSettings: DocumentSettings): string {
+   return options.currency || docSettings.currency || LocaleCurrency.getCurrency(docSettings.locale ?? "en-US");
+ }
+@@ -68,6 +82,26 @@ export function buildNumberFormat(options: NumberFormatOptions, docSettings: Doc
+   return new Intl.NumberFormat(docSettings.locale, nfOptions);
+ }
+ 
++// For currencies with no usable Intl symbol (see PERSIAN_CURRENCY_SYMBOLS), build the format
++// for the numeric part alone: grouped digits, and fraction digits from the column's options,
++// defaulting to none, which is how Iranian rials and tomans are written.
++export function buildNumericPartFormat(
++  options: NumberFormatOptions,
++  docSettings: DocumentSettings,
++): Intl.NumberFormat {
++  const min = options.decimals !== undefined && options.decimals !== null ?
++    clamp(Number(options.decimals), 0, 20) :
++    0;
++  const max = options.maxDecimals !== undefined && options.maxDecimals !== null ?
++    clamp(Number(options.maxDecimals), min, 20) :
++    min;
++  return new Intl.NumberFormat(docSettings.locale, {
++    useGrouping: true,
++    minimumFractionDigits: min,
++    maximumFractionDigits: max,
++  });
++}
++
+ // Safari 13 and some other browsers don't support narrowSymbol option:
+ // https://github.com/mdn/browser-compat-data/issues/8985
+ // https://caniuse.com/?search=currencyDisplay
+diff --git a/app/common/ValueConverter.ts b/app/common/ValueConverter.ts
+index 93ee8dbac..bcdec50fa 100644
+--- a/app/common/ValueConverter.ts
++++ b/app/common/ValueConverter.ts
+@@ -12,6 +12,8 @@ import {
+ } from "app/common/ValueParser";
+ import { CellValue, GristObjCode } from "app/plugin/GristData";
+ 
++import moment from "moment-timezone";
++
+ /**
+  * Base class for converting values from one type to another with the convert() method.
+  * Has a formatter for the source column
+@@ -172,9 +174,38 @@ class DateConverter extends ValueConverter {
+   }
+ }
+ 
++class TimeConverter extends ValueConverter {
++  private _sourceType = gristTypes.extractInfoFromColType(this.formatter.type);
++  private _timezone = (
++    this._sourceType.type === "DateTime" ? this._sourceType.timezone : ""
++  ) || "UTC";
++
++  protected convertInner(value: any): any {
++    // Converting a Date/DateTime into a time of day takes the clock reading in the source
++    // column's own timezone (plain Dates have none, so they read as midnight UTC). The
++    // re-encode keeps an encoded [d, ts] / [D, ts, tz] from being mistaken for a number.
++    value = gristTypes.reencodeAsTypedCellValue(value, this._sourceType);
++    if (Array.isArray(value) &&
++      (value[0] === GristObjCode.Date || value[0] === GristObjCode.DateTime)) {
++      const ts: number = value[1];
++      const timezone = value[2] || this._timezone;
++      const time = moment.tz(ts * 1000, timezone);
++      return time.hours() * 3600 + time.minutes() * 60 + time.seconds();
++    }
++    // A plain number coming from an Int/Numeric/Time source column is already a clock
++    // reading in seconds since midnight, which is what the Time type stores. Routing it
++    // through the formatted string for parsing could only fail and corrupt the cell.
++    const numericSource = ["Int", "Numeric", "Time", "Bool"].includes(this._sourceType.type);
++    if (typeof value === "number" && numericSource) { return value; }
++    if (typeof value === "boolean" && numericSource) { return value ? 1 : 0; }
++    return super.convertInner(value);
++  }
++}
++
+ export const valueConverterClasses: { [type: string]: typeof ValueConverter } = {
+   Date: DateConverter,
+   DateTime: DateConverter,
++  Time: TimeConverter,
+   ChoiceList: ChoiceListConverter,
+   Ref: ReferenceConverter,
+   RefList: ReferenceListConverter,
 diff --git a/app/common/ValueFormatter.ts b/app/common/ValueFormatter.ts
-index 05365adf2..e4b3db7ce 100644
+index 05365adf2..e18ca25d4 100644
 --- a/app/common/ValueFormatter.ts
 +++ b/app/common/ValueFormatter.ts
-@@ -7,6 +7,7 @@ import { getReferencedTableId, isList } from "app/common/gristTypes";
+@@ -6,7 +6,11 @@ import * as gristTypes from "app/common/gristTypes";
+ import { getReferencedTableId, isList } from "app/common/gristTypes";
  import * as gutil from "app/common/gutil";
  import { isHiddenTable } from "app/common/isHiddenTable";
- import { buildNumberFormat, NumberFormatOptions } from "app/common/NumberFormat";
+-import { buildNumberFormat, NumberFormatOptions } from "app/common/NumberFormat";
 +import { formatJalaliMoment, jalaliFormatOptions, shouldUseJalali } from "app/common/jalali";
++import {
++  buildNumberFormat, buildNumericPartFormat, getCurrency, LRI, NumberFormatOptions, PDI, PERSIAN_CURRENCY_SYMBOLS,
++} from "app/common/NumberFormat";
++import { DEFAULT_CLOCK_FORMAT, formatTimeOfDay } from "app/common/timeOfDay";
  import { createParserOrFormatterArguments, ReferenceParsingOptions } from "app/common/ValueParser";
  import { GristObjCode } from "app/plugin/GristData";
  import { decodeObject, GristDateTime } from "app/plugin/objtypes";
-@@ -142,11 +143,20 @@ export interface DateFormatOptions {
+@@ -109,10 +113,18 @@ class AnyFormatter extends BaseFormatter {
+ export class NumericFormatter extends BaseFormatter {
+   private _numFormat: Intl.NumberFormat;
+   private _formatter: (val: number) => string;
++  private _persianCurrencySymbol?: string;
+ 
+   constructor(type: string, options: NumberFormatOptions, docSettings: DocumentSettings) {
+     super(type, options, docSettings);
+-    this._numFormat = buildNumberFormat(options, docSettings);
++    // For IRR/IRT, Intl either misplaces the symbol (before the number, which in a right-to-left
++    // cell lands on the right) or doesn't know the currency at all. We render those ourselves:
++    // the symbol on the LEFT, one space, isolated to read left-to-right.
++    const currency = options.numMode === "currency" ? getCurrency(options, docSettings) : undefined;
++    this._persianCurrencySymbol = currency ? PERSIAN_CURRENCY_SYMBOLS[currency] : undefined;
++    this._numFormat = this._persianCurrencySymbol ?
++      buildNumericPartFormat(options, docSettings) :
++      buildNumberFormat(options, docSettings);
+     this._formatter = (options.numSign === "parens") ? this._formatParens : this._formatPlain;
+   }
+ 
+@@ -121,14 +133,21 @@ export class NumericFormatter extends BaseFormatter {
+   }
+ 
+   public _formatPlain(value: number): string {
+-    return this._numFormat.format(value);
++    return this._formatNumber(value);
+   }
+ 
+   public _formatParens(value: number): string {
+     // Surround positive numbers with spaces to align them visually to parenthesized numbers.
+     return (value >= 0) ?
+-      ` ${this._numFormat.format(value)} ` :
+-      `(${this._numFormat.format(-value)})`;
++      ` ${this._formatNumber(value)} ` :
++      `(${this._formatNumber(-value)})`;
++  }
++
++  private _formatNumber(value: number): string {
++    const formatted = this._numFormat.format(value).replace(/^\u200e/, "");
++    return this._persianCurrencySymbol ?
++      `${LRI}${this._persianCurrencySymbol} ${formatted}${PDI}` :
++      formatted;
+   }
+ }
+ 
+@@ -138,15 +157,53 @@ class IntFormatter extends NumericFormatter {
+   }
+ }
+ 
++/** Widget options a Time column understands. */
++export interface TimeFormatOptions extends FormatOptions {
++  /** The clock format, e.g. "HH:mm". */
++  timeFormat?: string;
++  /** Per-column override of the calendar the document uses; null/absent follows the document. */
++  jalali?: boolean | null;
++}
++
++/**
++ * Formats a Time value (seconds since -- or after -- midnight; may exceed 24h) for display,
++ * e.g. "14:30". Persian documents get Persian digits and ق.ظ/ب.ظ when in a 12-hour format.
++ */
++class TimeFormatter extends BaseFormatter {
++  private _format: string;
++  private _persian: boolean;
++
++  constructor(type: string, widgetOpts: TimeFormatOptions, docSettings: DocumentSettings) {
++    super(type, widgetOpts, docSettings);
++    this._format = widgetOpts.timeFormat || DEFAULT_CLOCK_FORMAT;
++    this._persian = shouldUseJalali(widgetOpts.jalali, this.docSettings?.locale);
++  }
++
++  public format(value: any): string {
++    if (value === null) { return ""; }
++    if (typeof value !== "number") { return formatUnknown(value); }
++    return formatTimeOfDay(value, this._format, this._persian);
++  }
++}
++
+ export interface DateFormatOptions {
    dateFormat?: string;
  }
  
@@ -2571,18 +3111,18 @@ index 05365adf2..e4b3db7ce 100644
      super(type, widgetOpts, docSettings);
      // Allow encoded dates/datetimes ([d, number] or [D, number, timezone])
      // which are found in formula columns of type Any,
-@@ -165,6 +175,10 @@ class DateFormatter extends BaseFormatter {
+@@ -165,6 +222,10 @@ class DateFormatter extends BaseFormatter {
      );
      this._dateTimeFormat = widgetOpts.dateFormat || "YYYY-MM-DD";
      this._timezone = timezone;
 +    // Documents written in Persian (and columns that ask for it) show dates on the Jalali
 +    // calendar. The value stored is unchanged -- a Gregorian timestamp -- so this only affects
 +    // how it is rendered.
-+    this._jalali = shouldUseJalali(widgetOpts.jalali, this.docSettings && this.docSettings.locale);
++    this._jalali = shouldUseJalali(widgetOpts.jalali, this.docSettings?.locale);
    }
  
    public format(value: any): string {
-@@ -182,6 +196,12 @@ class DateFormatter extends BaseFormatter {
+@@ -182,6 +243,12 @@ class DateFormatter extends BaseFormatter {
      // Now `value` is a number
  
      const time = moment.tz(value * 1000, timezone);
@@ -2595,25 +3135,37 @@ index 05365adf2..e4b3db7ce 100644
      return time.format(this._dateTimeFormat);
    }
  }
+@@ -278,6 +345,7 @@ const formatters: { [name: string]: typeof BaseFormatter } = {
+   Bool: BoolFormatter,
+   Date: DateFormatter,
+   DateTime: DateTimeFormatter,
++  Time: TimeFormatter,
+   Ref: ReferenceFormatter,
+   RefList: ReferenceListFormatter,
+   Id: RowIdFormatter,
 diff --git a/app/common/ValueGuesser.ts b/app/common/ValueGuesser.ts
-index c505b19a0..650dec003 100644
+index c505b19a0..4a10b5470 100644
 --- a/app/common/ValueGuesser.ts
 +++ b/app/common/ValueGuesser.ts
-@@ -5,7 +5,12 @@ import { isObject } from "app/common/gristTypes";
+@@ -3,9 +3,16 @@ import { DocData } from "app/common/DocData";
+ import { DocumentSettings } from "app/common/DocumentSettings";
+ import { isObject } from "app/common/gristTypes";
  import { countIf } from "app/common/gutil";
- import { NumberFormatOptions } from "app/common/NumberFormat";
- import NumberParse from "app/common/NumberParse";
--import { dateTimeWidgetOptions, guessDateFormat } from "app/common/parseDate";
 +import {
 +  jalaliDateStringToGregorian,
 +  shouldUseJalali,
 +  toLatinDigits,
 +} from "app/common/jalali";
-+import { dateTimeWidgetOptions, guessDateFormat, guessDateFormats, parseDateStrict, parseDateTime } from "app/common/parseDate";
+ import { NumberFormatOptions } from "app/common/NumberFormat";
+ import NumberParse from "app/common/NumberParse";
+-import { dateTimeWidgetOptions, guessDateFormat } from "app/common/parseDate";
++import {
++  dateTimeWidgetOptions, guessDateFormat, guessDateFormats, parseDateStrict, parseDateTime,
++} from "app/common/parseDate";
  import { MetaRowRecord } from "app/common/TableData";
  import { createFormatter } from "app/common/ValueFormatter";
  import { createParserRaw, ValueParser } from "app/common/ValueParser";
-@@ -135,18 +140,21 @@ class NumericGuesser extends ValueGuesser<number> {
+@@ -135,18 +142,21 @@ class NumericGuesser extends ValueGuesser<number> {
  
    protected isEqualFormatted(formatted1: string, formatted2: string): boolean {
      // Consider format guessing successful if it returns the typed-in numeric value exactly or
@@ -2640,7 +3192,7 @@ index c505b19a0..650dec003 100644
    }
  
    public colInfo(): GuessedColInfo {
-@@ -164,9 +172,66 @@ class DateGuesser extends ValueGuesser<number> {
+@@ -164,9 +174,66 @@ class DateGuesser extends ValueGuesser<number> {
    // Note that this parsing is much stricter than parseDate to prevent loss of information.
    // Dates which can be parsed by parseDate based on the guessed widget options may not be parsed here.
    public parse(value: string): number | string {
@@ -2707,7 +3259,7 @@ index c505b19a0..650dec003 100644
  }
  
  export function guessColInfoWithDocData(values: (string | null)[], docData: DocData) {
-@@ -178,6 +243,8 @@ export function guessColInfo(
+@@ -178,6 +245,8 @@ export function guessColInfo(
  ): GuessResult {
    // Use short-circuiting of || to only do as much work as needed,
    // in particular not guessing date formats before trying other types.
@@ -2716,7 +3268,7 @@ index c505b19a0..650dec003 100644
    return (
      new BoolGuesser()
        .guess(values, docSettings) ||
-@@ -186,7 +253,7 @@ export function guessColInfo(
+@@ -186,7 +255,7 @@ export function guessColInfo(
          NumberParse.fromSettings(docSettings).guessOptions(values),
        )
          .guess(values, docSettings) ||
@@ -2726,21 +3278,63 @@ index c505b19a0..650dec003 100644
      // Don't return the same values back if there's no conversion to be done,
      // as they have to be serialized and transferred over a pipe to Python.
 diff --git a/app/common/ValueParser.ts b/app/common/ValueParser.ts
-index f04aabcb4..f5ecc87e0 100644
+index f04aabcb4..70e0caede 100644
 --- a/app/common/ValueParser.ts
 +++ b/app/common/ValueParser.ts
-@@ -50,7 +50,8 @@ export class NumericParser extends ValueParser {
+@@ -6,10 +6,12 @@ import * as gristTypes from "app/common/gristTypes";
+ import { getReferencedTableId, isFullReferencingType } from "app/common/gristTypes";
+ import * as gutil from "app/common/gutil";
+ import { safeJsonParse } from "app/common/gutil";
++import { shouldUseJalali } from "app/common/jalali";
+ import { NumberFormatOptions } from "app/common/NumberFormat";
+ import NumberParse from "app/common/NumberParse";
+ import { parseDateStrict, parseDateTime } from "app/common/parseDate";
+ import { MetaRowRecord, TableData } from "app/common/TableData";
++import { parseTimeOfDay } from "app/common/timeOfDay";
+ import { DateFormatOptions, DateTimeFormatOptions, formatDecoded, FormatOptions } from "app/common/ValueFormatter";
+ import { encodeObject } from "app/plugin/objtypes";
+ 
+@@ -50,7 +52,11 @@ export class NumericParser extends ValueParser {
  
  class DateParser extends ValueParser {
    public parse(value: string): any {
 -    return parseDateStrict(value, (this.widgetOpts as DateFormatOptions).dateFormat!);
 +    const opts = this.widgetOpts as DateFormatOptions & { jalali?: boolean };
-+    return parseDateStrict(value, opts.dateFormat!, undefined, "UTC", opts.jalali);
++    // The document's own locale is the authority on the calendar, so that pasting dates behaves
++    // like displaying them. A per-column choice still wins when set.
++    const jalali = shouldUseJalali(opts.jalali, this.docSettings?.locale);
++    return parseDateStrict(value, opts.dateFormat!, undefined, "UTC", jalali);
    }
  }
  
+@@ -62,7 +68,16 @@ class DateTimeParser extends ValueParser {
+   }
+ 
+   public parse(value: string): any {
+-    return parseDateTime(value, this.widgetOpts);
++    const jalali = shouldUseJalali(
++      (this.widgetOpts as DateTimeFormatOptions & { jalali?: boolean }).jalali,
++      this.docSettings?.locale);
++    return parseDateTime(value, { ...this.widgetOpts, jalali });
++  }
++}
++
++class TimeParser extends ValueParser {
++  public parse(value: string): any {
++    return parseTimeOfDay(value);
+   }
+ }
+ 
+@@ -215,6 +230,7 @@ export const valueParserClasses: { [type: string]: typeof ValueParser } = {
+   Int: NumericParser,
+   Date: DateParser,
+   DateTime: DateTimeParser,
++  Time: TimeParser,
+   ChoiceList: ChoiceListParser,
+   Ref: ReferenceParser,
+   RefList: ReferenceListParser,
 diff --git a/app/common/WidgetOptions.ts b/app/common/WidgetOptions.ts
-index dc0dc9f09..c83590920 100644
+index dc0dc9f09..28ea2430e 100644
 --- a/app/common/WidgetOptions.ts
 +++ b/app/common/WidgetOptions.ts
 @@ -6,6 +6,8 @@ export interface WidgetOptions extends NumberFormatOptions {
@@ -2748,21 +3342,73 @@ index dc0dc9f09..c83590920 100644
    dateFormat?: string;
    timeFormat?: string;
 +  /** Show and read Date/DateTime values on the Jalali (Persian solar) calendar. */
-+  jalali?: boolean;
++  jalali?: boolean | null;
    widget?: "HyperLink";
    choices?: string[];
  }
+diff --git a/app/common/gristTypes.ts b/app/common/gristTypes.ts
+index 74f5de2a6..9d7657c60 100644
+--- a/app/common/gristTypes.ts
++++ b/app/common/gristTypes.ts
+@@ -30,6 +30,7 @@ const _defaultValues: { [key in GristType]: [CellValue, string] } = {
+   DateTime: [null,  "NULL"],
+   Id: [0,     "0"],
+   Int: [0,     "0"],
++  Time: [null,  "NULL"],
+   // Note that "1e999" is a way to store Infinity into SQLite. This is verified by "Defaults"
+   // tests in DocStorage.js. See also http://sqlite.1065341.n5.nabble.com/Infinity-td55327.html.
+   ManualSortPos: [Number.POSITIVE_INFINITY, "1e999"],
+@@ -207,6 +208,7 @@ const rightType: { [key in GristType]: (value: CellValue) => boolean } = {
+   Bool: isBooleanOrNull,
+   Date: isNumberOrNull,
+   DateTime: isNumberOrNull,
++  Time: isNumberOrNull,
+   Numeric: isNumberOrNull,
+   Id: isNumber,
+   PositionNumber: isNumber,
+@@ -366,6 +368,10 @@ export function isDateLikeType(type: string) {
+   return type === "Date" || type.startsWith("DateTime");
+ }
+ 
++export function isTimeType(type: string) {
++  return extractTypeFromColType(type) === "Time";
++}
++
+ export function isDateOnlyType(type: string) {
+   return type === "Date";
+ }
 diff --git a/app/common/parseDate.ts b/app/common/parseDate.ts
-index 4543c09b5..c915c927d 100644
+index 4543c09b5..a80832364 100644
 --- a/app/common/parseDate.ts
 +++ b/app/common/parseDate.ts
 @@ -1,4 +1,5 @@
  import { getDistinctValues, isNonNullish } from "app/common/gutil";
-+import { jalaliDateStringToGregorian, shouldUseJalali } from "app/common/jalali";
++import { jalaliDateStringToGregorian, shouldUseJalali, toLatinDigits } from "app/common/jalali";
  
  import guessFormat from "@gristlabs/moment-guess/dist/bundle.js";
  import escapeRegExp from "lodash/escapeRegExp";
-@@ -89,6 +90,19 @@ interface ParseOptions {
+@@ -65,6 +66,20 @@ const UNAMBIGUOUS_FORMATS = [
+ ];
+ 
+ const TIME_REGEX = /(?:^|\s|T)(?:(\d\d?)(?::(\d\d?)(?::(\d\d?))?)?|(\d\d?)(\d\d))\s*([ap]m?)?$/i;
++
++// Persian/Arabic-Indic/fullwidth digits and bidi marks come along for free with Persian text;
++// normalize once here so that no caller has to remember. Timestamps qualify too.
++const BIDI_CONTROL_RE = /[\u061C\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
++export function normalizeTypedDateText(text: string): string {
++  return toLatinDigits(text.replace(BIDI_CONTROL_RE, ""));
++}
++
++/** The meridiem a Persian writer actually types; map it to AM/PM before the time regex. */
++function normalizeMeridiem(text: string): string {
++  return text
++    .replace(/ق\.?\s*ظ\.?/gu, "AM")
++    .replace(/ب\.?\s*ظ\.?/gu, "PM");
++}
+ // [^a-zA-Z] because no letters are allowed directly before the abbreviation
+ const UTC_REGEX = /[^a-zA-Z](UTC?|GMT|Z)$/i;
+ const NUMERIC_TZ_REGEX = /([+-]\d\d?)(?::?(\d\d))?$/i;
+@@ -89,6 +104,19 @@ interface ParseOptions {
    dateFormat?: string;
    timeFormat?: string;
    timezone?: string;
@@ -2782,7 +3428,15 @@ index 4543c09b5..c915c927d 100644
  }
  
  /**
-@@ -115,7 +129,13 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
+@@ -108,6 +136,7 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
+   if (!date) {
+     return null;
+   }
++  date = normalizeTypedDateText(date);
+ 
+   // If this looks like a timestamp (string with 9 or more digits), just return it.
+   const timestamp = parseTimeStamp(date);
+@@ -115,7 +144,13 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
      return timestamp;
    }
  
@@ -2797,7 +3451,7 @@ index 4543c09b5..c915c927d 100644
    const dateFormats = [..._buildVariations(dateFormat, date), ...PARSER_FORMATS];
    const cleanDate = date.replace(SEPARATORS, " ");
    let datetime = cleanDate.trim();
-@@ -152,6 +172,7 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
+@@ -152,18 +187,24 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
   */
  export function parseDateStrict(
    date: string, dateFormat: string | null, results?: Set<number>, timezone: string = "UTC",
@@ -2805,7 +3459,10 @@ index 4543c09b5..c915c927d 100644
  ): number | undefined {
    if (!date) {
      return;
-@@ -161,9 +182,13 @@ export function parseDateStrict(
+   }
++  date = normalizeTypedDateText(date);
+   // If this looks like a timestamp (string with 9 or more digits), just return it.
+   const timestamp = parseTimeStamp(date);
    if (timestamp !== null) {
      return timestamp;
    }
@@ -2822,7 +3479,16 @@ index 4543c09b5..c915c927d 100644
    for (const format of dateFormats) {
      const m = moment.tz(cleanDate, format, true, timezone);
      if (m.isValid()) {
-@@ -186,7 +211,7 @@ export function parseDateTime(dateTime: string, options: ParseOptions): number |
+@@ -178,7 +219,7 @@ export function parseDateStrict(
+ }
+ 
+ export function parseDateTime(dateTime: string, options: ParseOptions): number | undefined {
+-  dateTime = dateTime.trim();
++  dateTime = normalizeTypedDateText(dateTime.trim());
+   if (!dateTime) {
+     return;
+   }
+@@ -186,7 +227,7 @@ export function parseDateTime(dateTime: string, options: ParseOptions): number |
    const dateFormat = options.dateFormat || "YYYY-MM-DD";
    const timezone = options.timezone || "UTC";
  
@@ -2831,7 +3497,7 @@ index 4543c09b5..c915c927d 100644
    if (dateOnly) {
      return dateOnly;
    }
-@@ -204,7 +229,9 @@ export function parseDateTime(dateTime: string, options: ParseOptions): number |
+@@ -204,7 +245,9 @@ export function parseDateTime(dateTime: string, options: ParseOptions): number |
    }
  
    dateTime = parsedTime.remaining;
@@ -2842,16 +3508,153 @@ index 4543c09b5..c915c927d 100644
  
    if (!date) {
      return;
+@@ -319,6 +362,7 @@ function parseTimeZone(str: string, timezone: string): { remaining: string, tzOf
+ // standardized HH:mm:ss format.
+ // This turns out easier than coaxing moment to parse time sensibly and flexibly.
+ function standardizeTime(timeString: string): { remaining: string, time: string } | undefined {
++  timeString = normalizeMeridiem(normalizeTypedDateText(timeString));
+   const match = TIME_REGEX.exec(timeString);
+   if (!match) {
+     return;
+@@ -395,6 +439,7 @@ export function guessDateFormats(values: (string | null)[], timezone: string = "
+ 
+ export const dateFormatOptions = [
+   "YYYY-MM-DD",
++  "YYYY/MM/DD",
+   "MM-DD-YYYY",
+   "MM/DD/YYYY",
+   "MM-DD-YY",
+diff --git a/app/plugin/GristData-ti.ts b/app/plugin/GristData-ti.ts
+index eb9286ed6..8acd7da0e 100644
+--- a/app/plugin/GristData-ti.ts
++++ b/app/plugin/GristData-ti.ts
+@@ -36,7 +36,7 @@ export const RowRecords = t.iface([], {
+   [t.indexKey]: t.array("CellValue"),
+ });
+ 
+-export const GristType = t.union(t.lit("Any"), t.lit("Attachments"), t.lit("Blob"), t.lit("Bool"), t.lit("Choice"), t.lit("ChoiceList"), t.lit("Date"), t.lit("DateTime"), t.lit("Id"), t.lit("Int"), t.lit("ManualSortPos"), t.lit("Numeric"), t.lit("PositionNumber"), t.lit("Ref"), t.lit("RefList"), t.lit("Text"));
++export const GristType = t.union(t.lit("Any"), t.lit("Attachments"), t.lit("Blob"), t.lit("Bool"), t.lit("Choice"), t.lit("ChoiceList"), t.lit("Date"), t.lit("DateTime"), t.lit("Time"), t.lit("Id"), t.lit("Int"), t.lit("ManualSortPos"), t.lit("Numeric"), t.lit("PositionNumber"), t.lit("Ref"), t.lit("RefList"), t.lit("Text"));
+ 
+ const exportedTypeSuite: t.ITypeSuite = {
+   GristObjCode,
+diff --git a/app/plugin/GristData.ts b/app/plugin/GristData.ts
+index 308f3ec5e..0fe5c9d32 100644
+--- a/app/plugin/GristData.ts
++++ b/app/plugin/GristData.ts
+@@ -65,5 +65,5 @@ export interface RowRecords {
+ }
+ 
+ export type GristType = "Any" | "Attachments" | "Blob" | "Bool" | "Choice" | "ChoiceList" |
+-  "Date" | "DateTime" |
++  "Date" | "DateTime" | "Time" |
+   "Id" | "Int" | "ManualSortPos" | "Numeric" | "PositionNumber" | "Ref" | "RefList" | "Text";
+diff --git a/app/server/lib/DocStorage.ts b/app/server/lib/DocStorage.ts
+index 743ec6165..0894ec6b8 100644
+--- a/app/server/lib/DocStorage.ts
++++ b/app/server/lib/DocStorage.ts
+@@ -635,6 +635,8 @@ export class DocStorage implements ISQLiteDB, OnDemandStorage {
+         return "DATE";
+       case "DateTime":
+         return "DATETIME";
++      case "Time":
++        return "TIME";
+       case "Int":
+       case "Id":
+       case "Ref":
+@@ -671,6 +673,7 @@ export class DocStorage implements ISQLiteDB, OnDemandStorage {
+       case "BOOLEAN":
+       case "DATE":
+       case "DATETIME":
++      case "TIME":
+       case "NUMERIC":
+         return "NUMERIC";
+     }
+diff --git a/app/server/lib/ExcelFormatter.ts b/app/server/lib/ExcelFormatter.ts
+index 7cb5b0367..7501139f7 100644
+--- a/app/server/lib/ExcelFormatter.ts
++++ b/app/server/lib/ExcelFormatter.ts
+@@ -59,8 +59,12 @@ class BaseFormatter {
+       style.numFmt = excelDateFormat(this.widgetOptions.dateFormat, "yyyy-mm-dd");
+     }
+     if (this.widgetOptions.timeFormat) {
+-      style.numFmt = excelDateFormat(this.widgetOptions.dateFormat!, "yyyy-mm-dd") + " " +
+-        excelDateFormat(this.widgetOptions.timeFormat, "h:mm am/pm");
++      // A column may carry a timeFormat without a dateFormat (Time columns do). Don't
++      // synthesize a date part for them -- there is no date to show.
++      const datePart = this.widgetOptions.dateFormat ?
++        excelDateFormat(this.widgetOptions.dateFormat, "yyyy-mm-dd") + " " :
++        "";
++      style.numFmt = datePart + excelDateFormat(this.widgetOptions.timeFormat, "h:mm am/pm");
+     }
+     // For number formats - we will support default excel formatting only,
+     // those formats strings are the defaults that LibreOffice Calc is using.
+@@ -156,6 +160,31 @@ class DateTimeFormatter extends DateFormatter {
+   }
+ }
+ 
++/**
++ * Excel stores times as a fraction of a day, so a clock reading in seconds becomes value / 86400
++ * with a clock-style numFmt. Without the division the cell would show a raw number of seconds.
++ * Seconds are allowed to exceed a day (durations), which Excel is also happy to store.
++ */
++class TimeFormatter extends BaseFormatter {
++  constructor(type: string, opts: WidgetOptions) {
++    opts.timeFormat = opts.timeFormat || "HH:mm";
++    super(type, opts);
++  }
++
++  public format(value: any): any {
++    if (typeof value !== "number" || !Number.isFinite(value)) { return formatUnknown(value); }
++    return value / 86400;
++  }
++
++  public override style(): Partial<Style> {
++    const style = super.style();
++    if (this.widgetOptions.timeFormat) {
++      style.numFmt = excelDateFormat(this.widgetOptions.timeFormat, "hh:mm");
++    }
++    return style;
++  }
++}
++
+ const formatters: Partial<Record<GristType, typeof BaseFormatter>> = {
+   // for numbers - return javascript number
+   Numeric: NumberFormatter,
+@@ -165,6 +194,7 @@ const formatters: Partial<Record<GristType, typeof BaseFormatter>> = {
+   // for dates - return javascript Date object
+   Date: DateFormatter,
+   DateTime: DateTimeFormatter,
++  Time: TimeFormatter,
+   ChoiceList: ChoiceListFormatter,
+   // for attachments - return blank cell
+   Attachments: UnsupportedFormatter,
+diff --git a/app/server/lib/ExportTableSchema.ts b/app/server/lib/ExportTableSchema.ts
+index 287a49cc4..e91e5dcdf 100644
+--- a/app/server/lib/ExportTableSchema.ts
++++ b/app/server/lib/ExportTableSchema.ts
+@@ -103,6 +103,12 @@ function buildTypeField(col: ExportColumn, locale: string): { type: string } & P
+         format: "any",
+         gristFormat: `${widgetOptions?.dateFormat} ${widgetOptions?.timeFormat}`,
+       };
++    case "Time":
++      return {
++        type: "time",
++        format: "any",
++        gristFormat: widgetOptions?.timeFormat || "HH:mm",
++      };
+     case "Bool":
+       return {
+         type: "boolean",
 diff --git a/app/server/lib/sendAppPage.ts b/app/server/lib/sendAppPage.ts
-index cd4e91262..e1e120aa5 100644
+index cd4e91262..4dfc50f63 100644
 --- a/app/server/lib/sendAppPage.ts
 +++ b/app/server/lib/sendAppPage.ts
 @@ -16,6 +16,8 @@ import {
    IFeature, ImplicitlyEnabledFeatures,
  } from "app/common/gristUrls";
  import { isAffirmative, replaceLiteral, replaceLiterals } from "app/common/gutil";
-+import { languageDir } from "app/common/LanguageDirection";
 +import { shouldUseJalali } from "app/common/jalali";
++import { languageDir } from "app/common/LanguageDirection";
  import { getTagManagerSnippet } from "app/common/tagManager";
  import { Document } from "app/common/UserAPI";
  import { SUPPORT_EMAIL } from "app/gen-server/lib/homedb/HomeDBManager";
@@ -2882,7 +3685,7 @@ index cd4e91262..e1e120aa5 100644
 +  // first, then the bare language subtag, and English if neither is offered.
 +  const lower = String(detected).toLowerCase();
 +  let lng: string;
-+  if (supportedLngs && supportedLngs.length) {
++  if (supportedLngs?.length) {
 +    lng = supportedLngs.find(s => s.toLowerCase() === lower) ??
 +      supportedLngs.find(s => s.toLowerCase() === lower.split(/[-_]/)[0]) ?? "en";
 +  } else {
@@ -2903,27 +3706,35 @@ index cd4e91262..e1e120aa5 100644
    server: GristServer;
    pagePath: string;
 diff --git a/assets/locales/en.client.json b/assets/locales/en.client.json
-index 986a19d3a..e032571c6 100644
+index 986a19d3a..0d8783c51 100644
 --- a/assets/locales/en.client.json
 +++ b/assets/locales/en.client.json
-@@ -1189,6 +1189,7 @@
+@@ -702,6 +702,7 @@
+         "Toggle": "Toggle",
+         "Date": "Date",
+         "DateTime": "DateTime",
++        "Time": "Time",
+         "Choice": "Choice",
+         "Choice List": "Choice List",
+         "Reference": "Reference",
+@@ -1189,6 +1190,7 @@
          "WIDGET DESCRIPTION": "WIDGET DESCRIPTION"
      },
      "breadcrumbs": {
-+    "Home": "Home",
++        "Home": "Home",
          "You may make edits, but they will create a new copy and will\nnot affect the original document.": "You may make edits, but they will create a new copy and will\nnot affect the original document.",
          "fiddle": "fiddle",
          "override": "override",
 diff --git a/assets/locales/fa.client.json b/assets/locales/fa.client.json
-index 058b3425d..e272a9ee0 100644
+index 058b3425d..fb305e6d7 100644
 --- a/assets/locales/fa.client.json
 +++ b/assets/locales/fa.client.json
 @@ -1,18 +1,34 @@
  {
-+   "breadcrumbs": {
++  "breadcrumbs": {
 +    "Home": "خانه"
 +  },
-+ "ACLUsers": {
++  "ACLUsers": {
 +    "View as": "مشاهده به‌عنوان",
 +    "Example Users": "کاربران نمونه",
 +    "Users from table": "کاربران از جدول"
@@ -2975,7 +3786,7 @@ index 058b3425d..e272a9ee0 100644
      "Seed rules": "قواعد دانه(Seed)",
      "Allow everyone to copy the entire document, or view it in full in fiddle mode.\nUseful for examples and templates, but not for sensitive data.": "به همه اجازه دهید کل سند را کپی کنند، یا آن را به صورت کامل در حالت ور رفتن مشاهده کنند.\nمفید برای نمونه‌ها و قالب‌ها، اما نه برای داده‌های حساس.",
      "Lookup Column": "جستجوی ستون",
-@@ -44,9 +55,1799 @@
+@@ -44,9 +55,1800 @@
      "Permission to edit document structure": "اجازه‌ی ویرایش ساختار سند",
      "Add table-wide rule": "افزودن قانون سراسری جدول"
    },
@@ -3903,6 +4714,7 @@ index 058b3425d..e272a9ee0 100644
 +    "Toggle": "کلید",
 +    "Date": "تاریخ",
 +    "DateTime": "تاریخ و زمان",
++    "Time": "ساعت",
 +    "Choice": "گزینه",
 +    "Choice List": "فهرست گزینه‌ها",
 +    "Reference": "ارجاع",
@@ -4776,9 +5588,7 @@ index 058b3425d..e272a9ee0 100644
 +    "Form": "فرم",
 +    "Table": "جدول"
    }
--}
-+}
-\ No newline at end of file
+ }
 diff --git a/assets/locales/fa.server.json b/assets/locales/fa.server.json
 index 0967ef424..59b35952b 100644
 --- a/assets/locales/fa.server.json
@@ -4811,12 +5621,61 @@ index 0967ef424..59b35952b 100644
 +  }
 +}
 \ No newline at end of file
+diff --git a/sandbox/grist/column.py b/sandbox/grist/column.py
+index a475c1629..d32f3e014 100644
+--- a/sandbox/grist/column.py
++++ b/sandbox/grist/column.py
+@@ -290,6 +290,21 @@ class NumericColumn(BaseColumn):
+ _sample_date = moment.ts_to_date(0)
+ _sample_datetime = moment.ts_to_dt(0, None, moment.TZ_UTC)
+ 
++class TimeColumn(NumericColumn):
++  """
++  TimeColumn contains numerical seconds since midnight (not wrapped at 24h), in type float.
++  Accessing them yields GristTime objects, with duration arithmetic in minutes.
++  """
++  def _make_rich_value(self, typed_value):
++    return objtypes.GristTime(typed_value) if isinstance(typed_value, (float, int)) else typed_value
++
++  def sample_value(self):
++    return objtypes.GristTime(_sample_time)
++
++
++_sample_time = 12 * 3600
++
++
+ class DateColumn(NumericColumn):
+   """
+   DateColumn contains numerical timestamps represented as seconds since epoch, in type float,
+@@ -778,6 +793,7 @@ usertypes.Choice.ColType = ChoiceColumn
+ usertypes.ChoiceList.ColType = ChoiceListColumn
+ usertypes.DateTime.ColType = DateTimeColumn
+ usertypes.Date.ColType = DateColumn
++usertypes.Time.ColType = TimeColumn
+ usertypes.PositionNumber.ColType = PositionColumn
+ usertypes.Bool.ColType = BoolColumn
+ usertypes.Numeric.ColType = NumericColumn
+diff --git a/sandbox/grist/formula_prompt.py b/sandbox/grist/formula_prompt.py
+index c252066a9..d51cf71eb 100644
+--- a/sandbox/grist/formula_prompt.py
++++ b/sandbox/grist/formula_prompt.py
+@@ -39,6 +39,7 @@ def column_type(engine, table_id, col_id):
+       Bool="bool",
+       Date="datetime.date",
+       DateTime="datetime.datetime",
++      Time="datetime.time",
+       Any="Any",
+       Attachments="Any",
+     )[parts[0]]
 diff --git a/sandbox/grist/functions/date.py b/sandbox/grist/functions/date.py
-index 3b557cac3..5560d5a63 100644
+index 3b557cac3..54271c4f7 100644
 --- a/sandbox/grist/functions/date.py
 +++ b/sandbox/grist/functions/date.py
-@@ -5,12 +5,55 @@ import dateutil.parser
+@@ -3,14 +3,58 @@ import calendar
+ import datetime
+ import dateutil.parser
  
++import objtypes
  import moment
  import docmodel
 +import jalali as _jalali
@@ -4871,7 +5730,7 @@ index 3b557cac3..5560d5a63 100644
  def _make_datetime(value):
    if isinstance(value, datetime.datetime):
      return value
-@@ -19,6 +62,11 @@ def _make_datetime(value):
+@@ -19,6 +63,11 @@ def _make_datetime(value):
    elif isinstance(value, datetime.time):
      return datetime.datetime.combine(datetime.date.today(), value)
    elif isinstance(value, str):
@@ -4883,7 +5742,7 @@ index 3b557cac3..5560d5a63 100644
      return dateutil.parser.parse(value)
    else:
      raise ValueError('Invalid date %r' % (value,))
-@@ -31,6 +79,11 @@ def _make_date(value):
+@@ -31,6 +80,11 @@ def _make_date(value):
      return value
    elif isinstance(value, str):
      # Note: if the string is just a time, the result will be the current day
@@ -4895,7 +5754,7 @@ index 3b557cac3..5560d5a63 100644
      return dateutil.parser.parse(value).date()
    else:
      # Note: unlike _make_datetime, this does not accept a datetime.time
-@@ -335,6 +388,13 @@ def DATEVALUE(date_string, tz=None):
+@@ -335,6 +389,13 @@ def DATEVALUE(date_string, tz=None):
    ...
    {}: Unknown string format: asdf
    """
@@ -4909,8 +5768,340 @@ index 3b557cac3..5560d5a63 100644
    return dateutil.parser.parse(date_string).replace(tzinfo=_get_tzinfo(tz))
  
  
+@@ -477,7 +538,11 @@ def HOUR(time):
+   7
+   >>> HOUR("4/21/2012")
+   0
++  >>> HOUR(TIME(26, 30))
++  26
+   """
++  if isinstance(time, objtypes.GristTime):
++    return int(float(time)) // 3600
+   return _make_datetime(time).hour
+ 
+ 
+@@ -506,7 +571,11 @@ def MINUTE(time):
+   59
+   >>> MINUTE(datetime.time(12, 58, 59))
+   58
++  >>> MINUTE(TIME(26, 30))
++  30
+   """
++  if isinstance(time, objtypes.GristTime):
++    return (int(float(time)) % 3600) // 60
+   return _make_datetime(time).minute
+ 
+ 
+@@ -538,6 +607,33 @@ def NOW(tz=None):
+   return datetime.datetime.now(_get_tzinfo(tz))
+ 
+ 
++def TIME(hour, minute=0, second=0):
++  """
++  Returns a time of day, as seconds since midnight, for a Time (ساعت) column. The result is
++  not wrapped at 24 hours (hours may exceed 23, which is useful for durations), and arithmetic
++  on it is pinned to minutes: `TIME(14, 30) + 30` is an hour later.
++
++  >>> TIME(14, 30)
++  GristTime(14:30)
++  >>> TIME(26, 30) + 30
++  GristTime(27:00)
++  >>> TIME(2, 30) + TIME(1, 30)
++  GristTime(4:00)
++  >>> TIME(14, 30) - TIME(12, 0)
++  150.0
++  """
++  try:
++    hour = float(hour)
++    minute = float(minute)
++    second = float(second)
++  except (TypeError, ValueError):
++    raise ValueError('Invalid time %r:%r:%r' % (hour, minute, second))
++  for name, part, limit in (("minute", minute, 60), ("second", second, 60)):
++    if not 0 <= part < limit:
++      raise ValueError('TIME: %s must be between 0 and %d, got %r' % (name, limit - 1, part))
++  return objtypes.GristTime(hour * 3600 + minute * 60 + second)
++
++
+ def SECOND(time):
+   """
+   Returns the seconds of `datetime`, as an integer from 0 to 59.
+@@ -549,8 +645,12 @@ def SECOND(time):
+   13
+   >>> SECOND(datetime.time(12, 58, 59))
+   59
++  >>> SECOND(TIME(14, 30, 45))
++  45
+   """
+ 
++  if isinstance(time, objtypes.GristTime):
++    return int(float(time)) % 60
+   return _make_datetime(time).second
+ 
+ 
+diff --git a/sandbox/grist/grist.py b/sandbox/grist/grist.py
+index 7343eb42c..b521d4072 100644
+--- a/sandbox/grist/grist.py
++++ b/sandbox/grist/grist.py
+@@ -5,9 +5,10 @@ a consistent API accessible with only "import grist".
+ # pylint: disable=unused-import
+ 
+ # These imports are used in processing generated usercode.
+-from usertypes import Any, Text, Blob, Int, Bool, Date, DateTime, \
++from usertypes import Any, Text, Blob, Int, Bool, Date, DateTime, Time, \
+   Numeric, Choice, ChoiceList, Id, Attachments, AltText, ifError
+ from usertypes import PositionNumber, ManualSortPos, Reference, ReferenceList, formulaType
++from objtypes import GristTime
+ from table import UserTable
+ from records import Record, RecordSet
+ from column import SafeSortKey
+diff --git a/sandbox/grist/moment.py b/sandbox/grist/moment.py
+index bef0f26fe..0e009f226 100644
+--- a/sandbox/grist/moment.py
++++ b/sandbox/grist/moment.py
+@@ -1,6 +1,7 @@
+ from datetime import datetime, timedelta, tzinfo as _tzinfo
+ from collections import namedtuple
+ import marshal
++import re
+ from time import time
+ import bisect
+ import os
+@@ -82,6 +83,67 @@ def parse_iso_date(date_string):
+   dt = iso8601.parse_date(date_string, default_timezone=None)
+   return date_to_ts(dt.date())
+ 
++# Seconds since midnight, not wrapped at 24h -- a Time column may hold a duration like 26:30.
++_BIDI_CONTROL_RE = re.compile("[\u061C\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]")
++_TIME_OF_DAY_RE = re.compile(
++  r"^([+-]?)(\d{1,4})"                            # optional sign, hours
++  r"(?:\s*[:.]\s*(\d{1,2})"                    # minutes
++    r"(?:\s*[:.]\s*(\d{1,2})"                  # seconds
++      r"(?:\s*[.,]\s*(\d{1,3}))?"              # fractional seconds
++    r")?"
++  r")?"
++  r"\s*([aApP]\.?\s?[mM]\.?|ق\.?ظ|ب\.?ظ|صبح|عصر)?$")
++
++def _to_latin_digits(text):
++  table = {}
++  for base in (0x06F0, 0x0660, 0xFF10):
++    for i in range(10):
++      table[chr(base + i)] = str(i)
++  return "".join(table.get(ch, ch) for ch in text)
++
++def _meridiem_of(marker):
++  if not marker:
++    return None
++  flat = re.sub(r"[.\s]", "", marker).lower()
++  if flat in ("a", "am", "قظ", "صبح"):
++    return "am"
++  if flat in ("p", "pm", "بظ", "عصر"):
++    return "pm"
++  return None
++
++
++# Parses a time of day (or a duration such as 26:30) into seconds since midnight. Accepts Latin,
++# Arabic-Indic and Persian digits, an optional sign, optional seconds with a fraction, and an
++# optional meridiem ("2:30pm", "2:30 ب.ظ", "ق.ظ", ...). Hours may exceed 23 (that's the point of
++# not wrapping at 24h). Returns None when the input is not a time we understand.
++def parse_time_of_day(time_string):
++  if not time_string:
++    return None
++  text = _to_latin_digits(_BIDI_CONTROL_RE.sub("", str(time_string))).strip()
++  if not text:
++    return None
++  match = _TIME_OF_DAY_RE.match(re.sub(r"\s+", " ", text))
++  if not match:
++    return None
++  sign, hour_str, minute_str, second_str, fraction_str, meridiem_str = match.groups()
++  hours = int(hour_str)
++  minutes = int(minute_str) if minute_str is not None else 0
++  seconds = int(second_str) if second_str is not None else 0
++  fraction = float("0." + fraction_str) if fraction_str is not None else 0.0
++  meridiem = _meridiem_of(meridiem_str)
++  if minutes > 59 or seconds > 59:
++    return None
++  if meridiem:
++    if hours > 12:
++      return None
++    if meridiem == "pm":
++      if hours < 12:
++        hours += 12
++    elif hours == 12:
++      hours = 0
++  total = hours * 3600 + minutes * 60 + seconds + fraction
++  return -total if sign == "-" else total
++
+ 
+ class tz(object):
+   """Implements basics of moment.js and moment-timezone.js"""
+diff --git a/sandbox/grist/objtypes.py b/sandbox/grist/objtypes.py
+index 3fac08f9d..e35fdcbe0 100644
+--- a/sandbox/grist/objtypes.py
++++ b/sandbox/grist/objtypes.py
+@@ -12,7 +12,7 @@ of the form ['U', repr(obj)].
+ """
+ # pylint: disable=too-many-return-statements
+ import traceback
+-from datetime import date, datetime
++from datetime import date, datetime, timedelta
+ from math import isnan
+ 
+ import friendly_errors
+@@ -52,6 +52,82 @@ class InvalidTypedValue(ValueError):
+     return "Invalid %s: %s" % (self.typename, self.value)
+ 
+ 
++class GristTime(float):
++  """
++  The rich value formulas see for a Time (ساعت) column: a number of seconds since midnight,
++  not wrapped at 24 hours (so a Time column can also hold a duration such as 26:30).
++
++  Arithmetic is deliberately pinned to minutes, like Grist's dates are pinned to days:
++  `time + 90` is an hour and a half later, `time - 90` is an hour and a half earlier, and
++  `time + otherTime` adds two durations. `time - otherTime` differs from the rest -- it
++  yields the difference in minutes, as a plain number, so that `rec.end - rec.start` gives
++  minutes rather than a Time. A `datetime.timedelta` may be added or subtracted as-is.
++  """
++
++  def __new__(cls, seconds):
++    return super(GristTime, cls).__new__(cls, float(seconds))
++
++  def __add__(self, other):
++    if isinstance(other, GristTime):
++      return GristTime(float(self) + float(other))
++    if isinstance(other, timedelta):
++      return GristTime(float(self) + other.total_seconds())
++    if _is_plain_number(other):
++      return GristTime(float(self) + other * 60)
++    return NotImplemented
++
++  def __radd__(self, other):
++    if isinstance(other, GristTime):
++      return GristTime(float(other) + float(self))
++    if isinstance(other, timedelta):
++      return GristTime(other.total_seconds() + float(self))
++    if _is_plain_number(other):
++      return GristTime(float(self) + other * 60)
++    return NotImplemented
++
++  def __sub__(self, other):
++    if isinstance(other, GristTime):
++      # Time - Time yields the difference in minutes, as a plain number.
++      return (float(self) - float(other)) / 60
++    if isinstance(other, timedelta):
++      return GristTime(float(self) - other.total_seconds())
++    if _is_plain_number(other):
++      return GristTime(float(self) - other * 60)
++    return NotImplemented
++
++  def __rsub__(self, other):
++    if isinstance(other, timedelta):
++      return GristTime(other.total_seconds() - float(self))
++    if _is_plain_number(other):
++      return GristTime(other * 60 - float(self))
++    return NotImplemented
++
++  def __repr__(self):
++    return "GristTime({})".format(_format_seconds(float(self)))
++
++  def __str__(self):
++    return _format_seconds(float(self))
++
++  def normalized(self):
++    # Seconds past midnight as a clock reading, dropping the day overflow.
++    return GristTime(float(self) % 86400)
++
++
++def _is_plain_number(value):
++  # bools are excluded like everywhere else in the sandbox (type() check, not isinstance()).
++  return type(value) in (int, float)
++
++
++def _format_seconds(seconds):
++  sign = "-" if seconds < 0 else ""
++  total = abs(round(seconds))
++  hours, remainder = divmod(total, 3600)
++  minutes, secs = divmod(remainder, 60)
++  if secs:
++    return "{}{}:{:02d}:{:02d}".format(sign, int(hours), int(minutes), int(secs))
++  return "{}{}:{:02d}".format(sign, int(hours), int(minutes))
++
++
+ class AltText(object):
+   """
+   Represents a text value in a non-text column. The separate class allows formulas to access
+diff --git a/sandbox/grist/usertypes.py b/sandbox/grist/usertypes.py
+index 419ee55d7..55800c6a1 100644
+--- a/sandbox/grist/usertypes.py
++++ b/sandbox/grist/usertypes.py
+@@ -23,7 +23,7 @@ from collections import OrderedDict
+ 
+ import depend
+ import objtypes
+-from objtypes import AltText, is_int_short
++from objtypes import AltText, GristTime, is_int_short
+ import moment
+ from records import Record, RecordSet
+ 
+@@ -41,6 +41,7 @@ _type_defaults = {
+   'ChoiceList':   None,
+   'Date':         None,
+   'DateTime':     None,
++  'Time':         None,
+   'Id':           0,
+   'Int':          0,
+   'ManualSortPos':  float('inf'),
+@@ -356,6 +357,47 @@ class DateTime(Date):
+     else:
+       raise objtypes.ConversionError('DateTime')
+ 
++class Time(Numeric):
++  """
++  Time is the type for a field holding a time of day, as seconds since midnight. The value is
++  not wrapped at 24 hours, so a Time column can also hold a duration such as 26:30, and may
++  be negative for the same reason. Formulas see a GristTime (a float subclass) with arithmetic
++  pinned to minutes: `rec.Time + 90` is an hour and a half later, and `rec.End - rec.Start`
++  yields the difference in minutes. Conversion to a datetime.time truncates to the day;
++  converting from a bare date (which carries no time) is not supported.
++  """
++  @classmethod
++  def do_convert(cls, value):
++    if value in ("", None):
++      return None
++    elif isinstance(value, GristTime):
++      return float(value)
++    elif isinstance(value, datetime.datetime):
++      time = value.time()
++      return _time_seconds(time.hour, time.minute, time.second, time.microsecond)
++    elif isinstance(value, datetime.time):
++      return _time_seconds(value.hour, value.minute, value.second, value.microsecond)
++    elif isinstance(value, datetime.date):
++      raise objtypes.ConversionError('Time')
++    elif isinstance(value, _numeric_types):
++      return float(value)
++    elif isinstance(value, str):
++      parsed = moment.parse_time_of_day(value)
++      if parsed is None:
++        raise objtypes.ConversionError('Time')
++      return parsed
++    else:
++      raise objtypes.ConversionError('Time')
++
++  @classmethod
++  def is_right_type(cls, value):
++    return type(value) in _numeric_or_none or isinstance(value, GristTime)
++
++
++def _time_seconds(hour, minute, second, microsecond=0):
++  return float(hour * 3600 + minute * 60 + second + microsecond / 1000000.0)
++
++
+ class Choice(Text):
+   """
+   Choice is the type for a field holding one of a set of acceptable string (text) values.
 diff --git a/test/common/ValueGuesser.ts b/test/common/ValueGuesser.ts
-index 6eabcd8cc..76b024ec1 100644
+index 6eabcd8cc..6169930d6 100644
 --- a/test/common/ValueGuesser.ts
 +++ b/test/common/ValueGuesser.ts
 @@ -6,12 +6,21 @@ import { assert } from "chai";
@@ -4950,7 +6141,7 @@ index 6eabcd8cc..76b024ec1 100644
 +          widgetOptions: {
 +            dateFormat: "YYYY/MM/DD",
 +            timeFormat: "",
-+            isCustomDateFormat: true,
++            isCustomDateFormat: false,
 +            isCustomTimeFormat: true,
 +          },
 +        },
@@ -4984,7 +6175,7 @@ index 6eabcd8cc..76b024ec1 100644
 +          widgetOptions: {
 +            dateFormat: "YYYY/MM/DD",
 +            timeFormat: "",
-+            isCustomDateFormat: true,
++            isCustomDateFormat: false,
 +            isCustomTimeFormat: true,
 +          },
 +        },
@@ -5016,7 +6207,7 @@ index 6eabcd8cc..76b024ec1 100644
 +          widgetOptions: {
 +            dateFormat: "YYYY/MM/DD",
 +            timeFormat: "",
-+            isCustomDateFormat: true,
++            isCustomDateFormat: false,
 +            isCustomTimeFormat: true,
 +          },
 +        },
@@ -5033,7 +6224,7 @@ index 6eabcd8cc..76b024ec1 100644
 +          widgetOptions: {
 +            dateFormat: "YYYY/MM/DD",
 +            timeFormat: "HH:mm",
-+            isCustomDateFormat: true,
++            isCustomDateFormat: false,
 +            isCustomTimeFormat: false,
 +          },
 +        },
@@ -5063,7 +6254,7 @@ index 6eabcd8cc..76b024ec1 100644
      // 90% of the strings can be parsed to numbers, so guess Numeric.
      check(
 diff --git a/test/server/lib/sendAppPage.ts b/test/server/lib/sendAppPage.ts
-index 73c827d43..107a7d5f8 100644
+index 73c827d43..1f4f7cca8 100644
 --- a/test/server/lib/sendAppPage.ts
 +++ b/test/server/lib/sendAppPage.ts
 @@ -1,9 +1,49 @@
@@ -5076,10 +6267,10 @@ index 73c827d43..107a7d5f8 100644
  describe("sendAppPage", function() {
 +  describe("getLanguageAttributes", function() {
 +    // A fake request is enough: the language is already resolved by the time the page is rendered.
-+    const req = (language: string) => ({language} as any);
++    const req = (language: string) => ({ language } as any);
 +
 +    it("should mark right-to-left languages, and Persian to use the Jalali calendar", function() {
-+      const config = {supportedLngs: ["en", "fa", "ar", "he"]} as any;
++      const config = { supportedLngs: ["en", "fa", "ar", "he"] } as any;
 +      assert.equal(getLanguageAttributes(req("fa"), config),
 +        'lang="fa" dir="rtl" data-calendar="jalali"');
 +      assert.equal(getLanguageAttributes(req("ar"), config), 'lang="ar" dir="rtl"');
@@ -5089,14 +6280,14 @@ index 73c827d43..107a7d5f8 100644
 +    });
 +
 +    it("should reduce a regional variant to the language that is offered", function() {
-+      const config = {supportedLngs: ["en", "fa"]} as any;
++      const config = { supportedLngs: ["en", "fa"] } as any;
 +      assert.equal(getLanguageAttributes(req("fa-IR"), config),
 +        'lang="fa" dir="rtl" data-calendar="jalali"');
 +      assert.equal(getLanguageAttributes(req("en-GB"), config), 'lang="en" dir="ltr"');
 +    });
 +
 +    it("should prefer the user's stored locale over the request's language", function() {
-+      const config = {supportedLngs: ["en", "fa"], userLocale: "fa"} as any;
++      const config = { supportedLngs: ["en", "fa"], userLocale: "fa" } as any;
 +      assert.equal(getLanguageAttributes(req("en"), config),
 +        'lang="fa" dir="rtl" data-calendar="jalali"');
 +    });

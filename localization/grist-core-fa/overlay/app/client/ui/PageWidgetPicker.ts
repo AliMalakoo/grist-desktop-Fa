@@ -8,6 +8,7 @@ import {
 import { FocusLayer } from "app/client/lib/FocusLayer";
 import { focusAdjacentFocusable, kbFocusHighlighterClass, trapTabKey } from "app/client/lib/focusUtils";
 import { makeT } from "app/client/lib/localization";
+import { rtlPlacement, rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { reportError } from "app/client/models/AppModel";
 import { ColumnRec, TableRec, ViewSectionRec } from "app/client/models/DocModel";
 import { linkId, NoLink } from "app/client/ui/selectBy";
@@ -39,8 +40,6 @@ import {
   select,
   styled,
 } from "grainjs";
-import { rtlPlacement, rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-
 import without from "lodash/without";
 import Popper from "popper.js";
 import { IOpenController, popupOpen } from "popweasel";

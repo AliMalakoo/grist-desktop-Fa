@@ -5,12 +5,11 @@
 import { ACIndexImpl, ACIndexOptions, ACItem, buildHighlightedDom, HighlightFunc,
   normalizeText } from "app/client/lib/ACIndex";
 import { makeT } from "app/client/lib/localization";
+import { rtlSetPopupToFunc } from "app/client/lib/rtlPlacement";
 import { getOptionFull, SimpleList } from "app/client/lib/simpleList";
 import { theme, vars } from "app/client/ui2018/cssVars";
 import { icon } from "app/client/ui2018/icons";
 import { menuDivider } from "app/client/ui2018/menus";
-
-import { rtlSetPopupToFunc } from "app/client/lib/rtlPlacement";
 
 import { Disposable, dom, DomElementMethod, IOptionFull, makeTestId, Observable, styled } from "grainjs";
 import mergeWith from "lodash/mergeWith";

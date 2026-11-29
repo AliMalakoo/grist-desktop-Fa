@@ -25,6 +25,7 @@
 import { FocusLayer } from "app/client/lib/FocusLayer";
 import { isRtlInterface, makeT } from "app/client/lib/localization";
 import * as Mousetrap from "app/client/lib/Mousetrap";
+import { rtlPlacement } from "app/client/lib/rtlPlacement";
 import { reportError } from "app/client/models/errors";
 import { urlState } from "app/client/models/gristUrlState";
 import { cssBigIcon, cssCloseButton } from "app/client/ui/ExampleCard";
@@ -33,7 +34,6 @@ import { theme, vars } from "app/client/ui2018/cssVars";
 import { delay } from "app/common/delay";
 import { IGristUrlState } from "app/common/gristUrls";
 
-import { rtlPlacement } from "app/client/lib/rtlPlacement";
 import { createPopper, Placement } from "@popperjs/core";
 import { Disposable, dom, DomElementArg, Holder, makeTestId, Observable, styled, svg } from "grainjs";
 import range from "lodash/range";

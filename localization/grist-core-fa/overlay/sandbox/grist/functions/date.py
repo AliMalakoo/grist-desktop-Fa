@@ -3,6 +3,7 @@ import calendar
 import datetime
 import dateutil.parser
 
+import objtypes
 import moment
 import docmodel
 import jalali as _jalali
@@ -537,7 +538,11 @@ def HOUR(time):
   7
   >>> HOUR("4/21/2012")
   0
+  >>> HOUR(TIME(26, 30))
+  26
   """
+  if isinstance(time, objtypes.GristTime):
+    return int(float(time)) // 3600
   return _make_datetime(time).hour
 
 
@@ -566,7 +571,11 @@ def MINUTE(time):
   59
   >>> MINUTE(datetime.time(12, 58, 59))
   58
+  >>> MINUTE(TIME(26, 30))
+  30
   """
+  if isinstance(time, objtypes.GristTime):
+    return (int(float(time)) % 3600) // 60
   return _make_datetime(time).minute
 
 
@@ -598,6 +607,33 @@ def NOW(tz=None):
   return datetime.datetime.now(_get_tzinfo(tz))
 
 
+def TIME(hour, minute=0, second=0):
+  """
+  Returns a time of day, as seconds since midnight, for a Time (ساعت) column. The result is
+  not wrapped at 24 hours (hours may exceed 23, which is useful for durations), and arithmetic
+  on it is pinned to minutes: `TIME(14, 30) + 30` is an hour later.
+
+  >>> TIME(14, 30)
+  GristTime(14:30)
+  >>> TIME(26, 30) + 30
+  GristTime(27:00)
+  >>> TIME(2, 30) + TIME(1, 30)
+  GristTime(4:00)
+  >>> TIME(14, 30) - TIME(12, 0)
+  150.0
+  """
+  try:
+    hour = float(hour)
+    minute = float(minute)
+    second = float(second)
+  except (TypeError, ValueError):
+    raise ValueError('Invalid time %r:%r:%r' % (hour, minute, second))
+  for name, part, limit in (("minute", minute, 60), ("second", second, 60)):
+    if not 0 <= part < limit:
+      raise ValueError('TIME: %s must be between 0 and %d, got %r' % (name, limit - 1, part))
+  return objtypes.GristTime(hour * 3600 + minute * 60 + second)
+
+
 def SECOND(time):
   """
   Returns the seconds of `datetime`, as an integer from 0 to 59.
@@ -609,8 +645,12 @@ def SECOND(time):
   13
   >>> SECOND(datetime.time(12, 58, 59))
   59
+  >>> SECOND(TIME(14, 30, 45))
+  45
   """
 
+  if isinstance(time, objtypes.GristTime):
+    return int(float(time)) % 60
   return _make_datetime(time).second
 
 

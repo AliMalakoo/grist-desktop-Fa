@@ -1,6 +1,7 @@
 import { domAsync } from "app/client/lib/domAsync";
 import { loadEmojiPicker } from "app/client/lib/imports";
 import { makeT } from "app/client/lib/localization";
+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { HomeModel } from "app/client/models/HomeModel";
 import { buildDocIcon, getDefaultIconColors } from "app/client/ui/DocIcon";
 import { textarea } from "app/client/ui/inputs";
@@ -20,8 +21,6 @@ import {
   Observable,
   styled,
 } from "grainjs";
-import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
-
 import { defaultMenuOptions } from "popweasel";
 
 const t = makeT("RenameDocModal");

@@ -1,6 +1,6 @@
 import { lockFocusUntilRemoved } from "app/client/lib/focusUtils";
-import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { makeT } from "app/client/lib/localization";
+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { UserPresenceModel } from "app/client/models/UserPresenceModel";
 import { hoverTooltip } from "app/client/ui/tooltips";
 import { createUserImage, cssUserImage } from "app/client/ui/UserImage";

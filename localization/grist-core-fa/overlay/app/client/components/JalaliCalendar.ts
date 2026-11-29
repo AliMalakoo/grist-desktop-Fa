@@ -16,41 +16,50 @@
  *   - Month view: 6 rows x 7 columns, Saturday to Friday. Events appear as chips inside the day
  *     cells, three visible per cell and the rest folded behind a "+N more" popover. Multi-day
  *     events repeat their chip on every day they cover.
- *   - Week view: seven day columns, شنبه..جمعه, with timed and all-day events listed in each
- *     column, all-day first and the rest by start time. There is no hour grid.
- *   - Day view: the same list for one day.
- *   - There is no drag-to-create, drag-to-move or drag-to-resize. Creation happens on
- *     double-click (all-day in month view, 09:00-10:00 otherwise); editing happens through the
- *     Record Card that a double-click on an event opens, as everywhere else in Grist.
+ *   - Week view: seven day columns, شنبه..جمعه. An hour gutter runs down the RIGHT side (RTL),
+ *     00:00 at the top to 23:00, all times in Persian digits. Timed events are laid out on a real
+ *     time grid, side by side when they overlap; all-day events live in a strip above the grid.
+ *     Dragging down an empty stretch of a column creates an event whose day comes from the column
+ *     and whose span runs from the lower hour to the higher (the drag may go upwards too); the
+ *     times snap to 15 minutes.
+ *   - Day view: the same time grid with a single day.
+ *   - There is no drag-to-move or drag-to-resize. Creation happens on double-click (all-day in
+ *     month view, 09:00-10:00 otherwise) or by dragging on the week/day grid; editing happens
+ *     through the Record Card that a double-click on an event opens, as everywhere else in Grist.
  *
  * Digits and names in the grid and the title are Persian, always: a reader opening this widget
  * chose the Jalali calendar, so آذر ۱۴۰۵ and ۲۷ are what they expect, regardless of the digits
  * used elsewhere in the document.
  */
 import { CalendarDate } from "app/client/components/CalendarSource";
-import { CalendarHost, CalendarWidget, PERSPECTIVES, Perspective } from "app/client/components/CalendarWrapper";
+import { CalendarHost, CalendarWidget, Perspective, PERSPECTIVES } from "app/client/components/CalendarWrapper";
 import { loadToastUICalendar, ToastUICalendarModule } from "app/client/lib/imports";
 import { detectCurrentLang } from "app/client/lib/localization";
 import { reportError } from "app/client/models/errors";
 import { theme } from "app/client/ui2018/cssVars";
-
-import { Disposable, dom, styled } from "grainjs";
 import {
   addJalaliMonths, gregorianToJalali, JALALI_MONTHS_FA, JALALI_WEEKDAYS_FA,
-  JALALI_WEEKDAYS_SHORT_FA, jalaliToGregorian, jalaliToUnixDays,
-  jalaliToday, jalaliWeekdayIndex, toPersianDigits, unixDaysToJalali,
+  JALALI_WEEKDAYS_SHORT_FA,
+  jalaliToday, jalaliToGregorian, jalaliToUnixDays, jalaliWeekdayIndex, toPersianDigits, unixDaysToJalali,
 } from "app/common/jalali";
+
+import { Disposable, dom, styled } from "grainjs";
 
 import type { EventObject, TZDate } from "@toast-ui/calendar";
 
 // The interface of this widget is Persian by design (it only mounts in Jalali mode), so its
 // strings are Persian literals; the fork does not invent i18n keys (see docs/UPSTREAM.md).
 const NO_EVENTS = "رویدادی نیست";
+const ALL_DAY = "تمام‌روز";
 const moreLabel = (count: number) => `+${toPersianDigits(String(count))} مورد دیگر`;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CHIP_LIMIT = 3;
 const DAYS_IN_GRID = 42;
+// Week/day time grid geometry. One hour row is HOUR_PX tall and the drag snap is SNAP_MIN minutes.
+const HOUR_PX = 48;
+const SNAP_MIN = 15;
+const MIN_EVENT_PX = 18;
 
 // One day the widget can show: a local-midnight anchor for the date arithmetic, the Jalali date
 // it stands for, and whether it belongs to the displayed month (a month view always has cells
@@ -134,13 +143,22 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
   private _dragAnchorMs: number | null = null;
   private _dragCurrentMs: number | null = null;
   private _dragCleanup: (() => void) | null = null;
+  // Drag-to-create state for the week/day time grid: the column the drag started in, the minutes
+  // (0..1440) it started and ended at, and the selection element drawn inside the column.
+  private _tgDrag: {
+    dayMs: number;
+    startMin: number;
+    currentMin: number;
+    selection: HTMLElement;
+    label: HTMLElement;
+  } | null = null;
+
+  private _tgCleanup: (() => void) | null = null;
 
   // The events the renderer has drawn, keyed by row id. Everything the widget paints comes from
   // this map; it owns no other copy of the data.
   private _events = new Map<number, EventObject>();
   private _selectedId: number | null = null;
-  // How many events each day of Day/Week could not show, keyed as in CalendarRenderer's dayKey.
-  private _hiddenPerDay = new Map<string, number>();
   // The "+N more" popover; kept out of the grainjs tree on purpose (it is absolutely positioned,
   // and outside-click dismissal is handled by a document listener).
   private _popover: HTMLElement | null = null;
@@ -166,9 +184,9 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
 
     // Delegated interaction: the DOM inside the root is rebuilt on every render, so listeners
     // belong one level up.
-    this._root.addEventListener("click", (ev) => this._onClick(ev));
-    this._root.addEventListener("dblclick", (ev) => this._onDoubleClick(ev));
-    this._root.addEventListener("mousedown", (ev) => this._onMouseDown(ev));
+    this._root.addEventListener("click", ev => this._onClick(ev));
+    this._root.addEventListener("dblclick", ev => this._onDoubleClick(ev));
+    this._root.addEventListener("mousedown", ev => this._onMouseDown(ev));
 
     this.onDispose(() => {
       this._closePopover();
@@ -189,7 +207,10 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
 
   public getViewName(): Perspective { return this._view; }
 
-  public capsEventsPerDay(): boolean { return this._view !== "month"; }
+  // The month view folds what overflows a cell into "+N more"; the week/day time grid draws every
+  // timed event in its own lane, and the all-day strip folds only its own overflow into a popover,
+  // so no view hides events the way the old agenda list did (the 20-per-day cap lived there).
+  public capsEventsPerDay(): boolean { return false; }
 
   public getDate(): TZDate { return this.tzDate(this._anchor); }
 
@@ -234,9 +255,9 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
       this._anchor = startOfDay(new Date());
     } else {
       const sign = method === "next" ? 1 : -1;
-      this._anchor = this._view === "month"
-        ? moveJalaliMonth(this._anchor, sign)
-        : new Date(a.getFullYear(), a.getMonth(), a.getDate() + sign * (this._view === "week" ? 7 : 1));
+      this._anchor = this._view === "month" ?
+        moveJalaliMonth(this._anchor, sign) :
+        new Date(a.getFullYear(), a.getMonth(), a.getDate() + sign * (this._view === "week" ? 7 : 1));
     }
     this.updateUIAfterNavigation();
   }
@@ -252,7 +273,8 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
 
   public setAllDayOnly(allDayOnly: boolean) {
     this._allDayOnly = allDayOnly;
-    // The agenda hides time labels in this mode; re-render so the rows pick it up.
+    // The time grid has nothing hourly to show in this mode (every event is all-day); re-render
+    // so the columns switch to the all-day strip.
     if (this._view !== "month") { this.render(); }
   }
 
@@ -279,6 +301,7 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     this.render();
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- upstream EventObject resolves to any
   public getEvent(rowId: number): EventObject | null {
     return this._events.get(rowId) ?? null;
   }
@@ -288,9 +311,10 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     this._repaintSelected();
   }
 
-  public setHiddenCounts(hiddenPerDay: Map<string, number>) {
-    this._hiddenPerDay = hiddenPerDay;
-    if (this._view !== "month") { this.render(); }
+  // Nothing is hidden behind a counter any more: timed events get their own lanes and the
+  // all-day strip folds overflow into a popover locally. Kept to satisfy CalendarWidget.
+  public setHiddenCounts(_hiddenPerDay: Map<string, number>) {
+    // intentionally empty
   }
 
   // ---------------------------------------------------------------- grid math
@@ -388,55 +412,182 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     this._root.replaceChildren(grid);
   }
 
-  // ---------------------------------------------------------------- week & day (agenda)
+  // ---------------------------------------------------------------- week & day (time grid)
+
+  // One day header cell, shared by the head row of the time grid.
+  private _colHead(cell: DayCell): HTMLElement {
+    return dom(
+      "div.jcal_colhead",
+      dom("div.jcal_colhead_name", JALALI_WEEKDAYS_FA[jalaliWeekdayIndex(cell.jy, cell.jm, cell.jd)]),
+      dom(
+        "div.jcal_colhead_date",
+        dom("span.jcal_colhead_num", toPersianDigits(String(cell.jd))),
+        dom("span.jcal_colhead_month", ` ${JALALI_MONTHS_FA[cell.jm - 1]}`),
+      ),
+    );
+  }
+
+  // The grid template repeated by the head, the all-day strip and the hour grid, so the three
+  // stay in register: the 44px gutter is on the right (RTL, first column) and the day columns
+  // flow from شنبه to جمعه right to left.
+  private _gridColumns(columns: 1 | 7): string {
+    const days = columns === 1 ? "minmax(0, 1fr)" : "repeat(7, minmax(0, 1fr))";
+    return `44px ${days}`;
+  }
 
   private _renderAgenda(columns: 1 | 7) {
     const cells = this._cells();
     const eventsByDay = this._eventsByDay(cells);
+    const template = this._gridColumns(columns);
+    const isDay = columns === 1;
 
-    const wrap = dom("div.jcal_agenda" + (columns === 1 ? ".jcal_agenda_day" : ""));
+    const wrap = dom("div.jcal_tg" + (isDay ? ".jcal_tg_day_view" : ""));
+
+    const head = dom("div.jcal_tg_head");
+    head.style.gridTemplateColumns = template;
+    head.appendChild(dom("div.jcal_tg_gutter_cell"));
+    for (const cell of cells) { head.appendChild(this._colHead(cell)); }
+    wrap.appendChild(head);
+
+    const allDay = this._renderAllDayStrip(cells, eventsByDay, template, isDay);
+    wrap.appendChild(allDay);
+
+    if (this._allDayOnly) {
+      // A date-only table has nothing hourly to place; the strip above already shows everything,
+      // so the columns just say so instead of presenting 24 empty hour rows.
+      const note = dom("div.jcal_tg_allday_note", NO_EVENTS);
+      const anyAllDay = cells.some(cell => (eventsByDay.get(cell.dayStartMs) ?? []).some(e => e.isAllday));
+      if (anyAllDay) { note.textContent = ""; note.classList.add("jcal_tg_allday_note_hidden"); }
+      wrap.appendChild(note);
+      this._root.replaceChildren(wrap);
+      return;
+    }
+
+    // Scrollable body with the hour grid.
+    const body = dom("div.jcal_tg_body");
+    const grid = dom("div.jcal_tg_grid");
+    grid.style.gridTemplateColumns = template;
+    const totalHeight = 24 * HOUR_PX;
+
+    const gutter = dom("div.jcal_tg_gutter");
+    gutter.style.height = `${totalHeight}px`;
+    for (let h = 0; h < 24; h++) {
+      const label = dom(
+        "div.jcal_tg_hour" + (h === 0 ? ".jcal_tg_hour_first" : ""),
+        toPersianDigits(`${String(h).padStart(2, "0")}:۰۰`),
+      );
+      label.style.top = `${h * HOUR_PX}px`;
+      gutter.appendChild(label);
+    }
+    grid.appendChild(gutter);
+
     for (const cell of cells) {
-      const events = eventsByDay.get(cell.dayStartMs) ?? [];
-      const el = dom(
-        "div.jcal_col" + (cell.isToday ? ".jcal_col_today" : ""),
+      const timed = (eventsByDay.get(cell.dayStartMs) ?? []).filter(e => !e.isAllday);
+      const colEl = dom(
+        "div.jcal_tg_day" + (cell.isToday ? ".jcal_tg_day_today" : ""),
         { "data-date": dataDate(cell.date) },
       );
-      el.appendChild(dom(
-        "div.jcal_colhead",
-        dom("div.jcal_colhead_name", JALALI_WEEKDAYS_FA[jalaliWeekdayIndex(cell.jy, cell.jm, cell.jd)]),
-        dom(
-          "div.jcal_colhead_date",
-          dom("span.jcal_colhead_num", toPersianDigits(String(cell.jd))),
-          dom("span.jcal_colhead_month", ` ${JALALI_MONTHS_FA[cell.jm - 1]}`),
-        ),
-      ));
-      const body = dom("div.jcal_colbody");
-      if (events.length === 0) {
-        body.appendChild(dom("div.jcal_empty", NO_EVENTS));
-      } else {
-        for (const event of events) { body.appendChild(this._agendaRow(event)); }
-      }
-      const hidden = this._hiddenPerDay.get(cell.key) ?? 0;
-      if (hidden > 0) {
-        body.appendChild(dom("div.jcal_hidden_more", moreLabel(hidden)));
-      }
-      el.appendChild(body);
-      wrap.appendChild(el);
+      colEl.style.height = `${totalHeight}px`;
+      for (const el of this._layoutTimedEvents(timed, cell)) { colEl.appendChild(el); }
+      grid.appendChild(colEl);
     }
+
+    body.appendChild(grid);
+    wrap.appendChild(body);
     this._root.replaceChildren(wrap);
   }
 
-  private _agendaRow(event: EventObject): HTMLElement {
-    const isAllDay = Boolean(event.isAllday) || this._allDayOnly;
-    const time = isAllDay ? "" : formatTime(eventStartDate(event));
-    return dom(
-      "button.jcal_event_row" + (isAllDay ? ".jcal_event_row_allday" : ""),
+  private _renderAllDayStrip(
+    cells: DayCell[],
+    eventsByDay: Map<number, EventObject[]>,
+    template: string,
+    isDay: boolean,
+  ): HTMLElement {
+    const strip = dom("div.jcal_tg_allday" + (isDay ? ".jcal_tg_allday_day" : ""));
+    strip.style.gridTemplateColumns = template;
+    strip.appendChild(dom("div.jcal_tg_allday_label", ALL_DAY));
+    for (const cell of cells) {
+      const allDay = (eventsByDay.get(cell.dayStartMs) ?? []).filter(e => Boolean(e.isAllday));
+      const cellEl = dom("div.jcal_tg_allday_cell", { "data-date": dataDate(cell.date) });
+      const visible = allDay.slice(0, CHIP_LIMIT);
+      for (const event of visible) { cellEl.appendChild(this._chip(event, "jcal_chip_month")); }
+      const hidden = allDay.length - visible.length;
+      if (hidden > 0) {
+        cellEl.appendChild(dom(
+          "button.jcal_more",
+          dom.text(moreLabel(hidden)),
+          dom.on("click", (ev) => {
+            ev.stopPropagation();
+            this._openDayPopover(ev.currentTarget as HTMLElement, cell, allDay);
+          }),
+        ));
+      }
+      strip.appendChild(cellEl);
+    }
+    return strip;
+  }
+
+  // Places the timed events of one day into the grid: one lane per set of overlapping events,
+  // side by side from the right edge (RTL). Events that run partway into the day are clamped to
+  // the part they actually cover.
+  private _layoutTimedEvents(events: EventObject[], cell: DayCell): HTMLElement[] {
+    const segs: { event: EventObject, s: number, e: number, lane?: number }[] = [];
+    for (const event of events) {
+      const s = Math.max(eventStartDate(event).getTime(), cell.dayStartMs);
+      const e = Math.min(eventEndDate(event).getTime(), cell.dayEndMs);
+      if (e > s) { segs.push({ event, s, e }); }
+    }
+    segs.sort((a, b) => (a.s - b.s) || ((b.e - b.s) - (a.e - a.s)));
+
+    const out: HTMLElement[] = [];
+    let index = 0;
+    while (index < segs.length) {
+      // A cluster: every event that overlaps the running span of the ones before it.
+      let end = segs[index].e;
+      let last = index;
+      while (last + 1 < segs.length && segs[last + 1].s < end) {
+        last += 1;
+        end = Math.max(end, segs[last].e);
+      }
+      const laneEnds: number[] = [];
+      for (const seg of segs.slice(index, last + 1)) {
+        let lane = laneEnds.findIndex(endT => endT <= seg.s);
+        if (lane === -1) { lane = laneEnds.length; laneEnds.push(seg.e); } else { laneEnds[lane] = seg.e; }
+        seg.lane = lane;
+      }
+      const lanes = laneEnds.length;
+      for (const seg of segs.slice(index, last + 1)) {
+        const top = ((seg.s - cell.dayStartMs) / DAY_MS) * 24 * HOUR_PX;
+        const height = Math.max(MIN_EVENT_PX, ((seg.e - seg.s) / DAY_MS) * 24 * HOUR_PX - 2);
+        out.push(this._timedEventEl(seg.event, top, height, lanes, seg.lane!));
+      }
+      index = last + 1;
+    }
+    return out;
+  }
+
+  private _timedEventEl(
+    event: EventObject, top: number, height: number, lanes: number, lane: number,
+  ): HTMLElement {
+    const width = 100 / lanes;
+    const el = dom(
+      "button.jcal_tg_event",
       { "data-event-id": String(event.id) },
       dom.style("--jcal-bg", event.backgroundColor ?? theme.inputReadonlyBorder.toString()),
       dom.style("--jcal-fg", event.color ?? theme.text.toString()),
-      isAllDay ? undefined : dom("span.jcal_event_time", time),
-      dom("span.jcal_event_title", event.title ?? ""),
+      dom.style("top", `${top}px`),
+      dom.style("height", `${height}px`),
+      dom.style("right", `${lane * width}%`),
+      dom.style("width", `calc(${width}% - 2px)`),
     );
+    if (height >= 34) {
+      el.appendChild(dom(
+        "span.jcal_tg_event_time",
+        `${formatTime(eventStartDate(event))} – ${formatTime(eventEndDate(event))}`,
+      ));
+    }
+    el.appendChild(dom("span.jcal_tg_event_title", event.title ?? ""));
+    return el;
   }
 
   // ---------------------------------------------------------------- chips and popover
@@ -453,7 +604,7 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
 
   private _openDayPopover(anchor: HTMLElement, cell: DayCell, events: EventObject[]) {
     this._closePopover();
-    const pop = dom("div.jcal_popover", { role: "dialog" }) as HTMLElement;
+    const pop = dom("div.jcal_popover", { role: "dialog" });
     pop.appendChild(dom(
       "div.jcal_popover_title",
       `${JALALI_WEEKDAYS_FA[jalaliWeekdayIndex(cell.jy, cell.jm, cell.jd)]} ` +
@@ -519,14 +670,109 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     return out;
   }
 
+  // Snap a pointer position to minutes of day, snapped to SNAP_MIN and clamped to 0..1440.
+  private _minutesFromPointer(clientY: number, rect: DOMRect): number {
+    const raw = ((clientY - rect.top) / HOUR_PX) * 60;
+    const snapped = Math.round(raw / SNAP_MIN) * SNAP_MIN;
+    return Math.min(24 * 60, Math.max(0, snapped));
+  }
+
+  // Draws the in-column selection for the week/day drag: tinted from the earlier bound to the
+  // later one, with the times spelled out so the span can be read while dragging. The day comes
+  // from the column; the bounds come from the hour ruler on the right of it.
+  private _applyTgSelection() {
+    const drag = this._tgDrag;
+    if (!drag) { return; }
+    const from = Math.min(drag.startMin, drag.currentMin);
+    const to = Math.max(drag.startMin, drag.currentMin);
+    drag.selection.style.top = `${(from / 60) * HOUR_PX}px`;
+    drag.selection.style.height = `${Math.max(2, ((to - from) / 60) * HOUR_PX)}px`;
+    drag.label.textContent = `${minutesLabel(from)} تا ${minutesLabel(to)}`;
+  }
+
+  private _startTgDrag(ev: MouseEvent, col: HTMLElement) {
+    const dayMs = dataDateToMs(col.getAttribute("data-date"));
+    if (dayMs === null) { return; }
+    const rect = col.getBoundingClientRect();
+    const startMin = this._minutesFromPointer(ev.clientY, rect);
+
+    // Keep the browser from starting a text selection or stealing focus mid-drag.
+    ev.preventDefault();
+
+    const selection = dom("div.jcal_tg_selecting");
+    const label = dom("div.jcal_tg_selecting_label");
+    selection.appendChild(label);
+    col.appendChild(selection);
+
+    this._tgDrag = { dayMs, startMin, currentMin: startMin, selection, label };
+    this._applyTgSelection();
+
+    const onMove = (moveEv: MouseEvent) => {
+      if (!this._tgDrag) { return; }
+      const currentMin = this._minutesFromPointer(moveEv.clientY, rect);
+      if (currentMin !== this._tgDrag.currentMin) {
+        this._tgDrag.currentMin = currentMin;
+        this._applyTgSelection();
+      }
+    };
+    const onKey = (keyEv: KeyboardEvent) => {
+      if (keyEv.key === "Escape") { keyEv.stopPropagation(); this._cancelTgDrag(); }
+    };
+    const onUp = () => { this._finishTgDrag(); };
+    document.addEventListener("mousemove", onMove, true);
+    document.addEventListener("mouseup", onUp, true);
+    document.addEventListener("keydown", onKey, true);
+    this._tgCleanup = () => {
+      document.removeEventListener("mousemove", onMove, true);
+      document.removeEventListener("mouseup", onUp, true);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }
+
+  private _cancelTgDrag() {
+    this._tgCleanup?.();
+    this._tgCleanup = null;
+    this._tgDrag?.selection.remove();
+    this._tgDrag = null;
+  }
+
+  private _finishTgDrag() {
+    const drag = this._tgDrag;
+    this._cancelTgDrag();
+    if (!drag) { return; }
+    const from = Math.min(drag.startMin, drag.currentMin);
+    const to = Math.max(drag.startMin, drag.currentMin);
+    // A plain click without a stretch of the pointer is not a time range; double-click already
+    // covers "make me 09:00-10:00 on this day".
+    if (to - from < SNAP_MIN) { return; }
+    // from is the lower hour, to the higher; the drag may have run in either direction. The day
+    // comes from the column the drag started in.
+    const start = new Date(drag.dayMs + from * 60 * 1000);
+    const end = new Date(drag.dayMs + to * 60 * 1000);
+    this._host.onCreate(this.tzDate(start), this.tzDate(end), false)
+      .then((rowId) => {
+        if (rowId) {
+          this._host.onSelect(rowId);
+          this._host.onOpen(rowId);
+        }
+      })
+      .catch(err => reportError(err as Error));
+  }
+
   // Drag on empty month cells to create an all-day event spanning them, the way the Gregorian
   // engine's grid selection does: the earlier day becomes the start and the later day the end.
-  // The month grid rebuilds on every render, so this is one delegated listener, with the move and
-  // release listeners registered on the document for the stretch of the drag.
+  // The week/day time grid has its own drag below (_startTgDrag) for timed events. The grids
+  // rebuild on every render, so these are delegated listeners, with the move and release
+  // listeners registered on the document for the stretch of the drag.
   private _onMouseDown(ev: MouseEvent) {
-    if (this._view !== "month" || this._readOnly || ev.button !== 0) { return; }
+    if (this._readOnly || ev.button !== 0) { return; }
     const target = ev.target as HTMLElement;
     if (target.closest("[data-event-id], .jcal_more, button, input, a")) { return; }
+    if (this._view !== "month") {
+      const col = target.closest<HTMLElement>(".jcal_tg_day[data-date]");
+      if (col) { this._startTgDrag(ev, col); }
+      return;
+    }
     const cell = target.closest<HTMLElement>(".jcal_cell[data-date]");
     const dayMs = cell ? dataDateToMs(cell.getAttribute("data-date")) : null;
     if (dayMs === null) { return; }
@@ -562,7 +808,7 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
   private _dragBounds(): { fromMs: number; toMs: number } | null {
     if (this._dragAnchorMs === null || this._dragCurrentMs === null) { return null; }
     return { fromMs: Math.min(this._dragAnchorMs, this._dragCurrentMs),
-             toMs: Math.max(this._dragAnchorMs, this._dragCurrentMs) };
+      toMs: Math.max(this._dragAnchorMs, this._dragCurrentMs) };
   }
 
   private _applyDragSelection() {
@@ -580,7 +826,8 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     this._dragCleanup = null;
     this._dragAnchorMs = null;
     this._dragCurrentMs = null;
-    this._root.querySelectorAll(".jcal_cell_selecting").forEach((el) => el.classList.remove("jcal_cell_selecting"));
+    this._root.querySelectorAll(".jcal_cell_selecting").forEach(el => el.classList.remove("jcal_cell_selecting"));
+    this._cancelTgDrag();
   }
 
   private _finishDrag() {
@@ -599,7 +846,7 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
           this._host.onOpen(rowId);
         }
       })
-      .catch((err) => reportError(err as Error));
+      .catch(err => reportError(err as Error));
   }
 
   private _onClick(ev: MouseEvent) {
@@ -634,7 +881,7 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     const end = isAllDay ? new Date(gy, gm - 1, gd, 0, 0, 0, 0) : new Date(gy, gm - 1, gd, 10, 0, 0, 0);
     this._host.onCreate(this.tzDate(start), this.tzDate(end), isAllDay)
       .then((rowId) => { if (rowId) { this._host.onSelect(rowId); } })
-      .catch((err) => reportError(err as Error));
+      .catch(err => reportError(err as Error));
   }
 }
 
@@ -647,7 +894,7 @@ function dataDate(d: Date): string {
 
 // Parses the same "YYYY-M-D" back into a local-midnight timestamp, or null when it doesn't parse.
 function dataDateToMs(attr: string | null): number | null {
-  const match = attr && attr.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  const match = attr?.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (!match) { return null; }
   const [, y, m, d] = match;
   const ms = new Date(Number(y), Number(m) - 1, Number(d)).getTime();
@@ -680,6 +927,13 @@ function eventEndDate(event: EventObject): Date {
   const endMs = eventMs(event.end ?? event.start);
   if (Number.isFinite(endMs)) { return new Date(endMs); }
   return eventStartDate(event);
+}
+
+// "HH:mm" in Persian digits, for the selection label while dragging (1440 → "۲۴:۰۰").
+function minutesLabel(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return toPersianDigits(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
 }
 
 function formatTime(d: Date): string {
@@ -797,8 +1051,9 @@ const cssJcalRoot = styled("div.jcal_root", `
     text-overflow: ellipsis;
   }
   & .jcal_chip.jcal_selected,
-  & .jcal_event_row.jcal_selected {
+  & .jcal_tg_event.jcal_selected {
     outline: 2px solid ${theme.controlPrimaryBg};
+    z-index: 3;
   }
   & .jcal_more {
     border: 0;
@@ -816,34 +1071,30 @@ const cssJcalRoot = styled("div.jcal_root", `
     color: ${theme.text};
   }
 
-  /* ---------- week & day (agenda) ---------- */
-  & .jcal_agenda {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    flex: 1 1 0;
-    min-height: 0;
-    overflow: auto;
-    padding: 8px;
-    gap: 6px;
-  }
-  & .jcal_agenda_day {
-    grid-auto-columns: minmax(0, 1fr);
-  }
-  & .jcal_col {
+  /* ---------- week & day (time grid) ---------- */
+  & .jcal_tg {
     display: flex;
     flex-direction: column;
+    flex: 1 1 0;
     min-height: 0;
-    background-color: ${theme.inputBg};
-    border: 1px solid ${theme.tableBodyBorder};
-    border-radius: 6px;
-    overflow: hidden;
+    padding: 8px 8px 0;
+    gap: 6px;
   }
-  & .jcal_col_today {
-    border-color: ${theme.controlPrimaryBg};
+  & .jcal_tg_head,
+  & .jcal_tg_allday,
+  & .jcal_tg_grid {
+    display: grid;
+    grid-auto-flow: column;
+    gap: 6px;
+  }
+  & .jcal_tg_head {
+    flex: none;
+  }
+  & .jcal_tg_gutter_cell {
+    /* spacer above the hour gutter */
   }
   & .jcal_colhead {
-    padding: 6px 8px;
+    padding: 2px 4px 6px;
     border-bottom: 1px solid ${theme.tableBodyBorder};
     text-align: center;
     flex: none;
@@ -869,52 +1120,134 @@ const cssJcalRoot = styled("div.jcal_root", `
     font-weight: 400;
     color: ${theme.lightText};
   }
-  & .jcal_colbody {
+
+  /* The all-day strip sits above the grid; each day shows up to CHIP_LIMIT chips. */
+  & .jcal_tg_allday {
+    flex: none;
+    align-items: stretch;
+    padding-bottom: 6px;
+    border-bottom: 1px solid ${theme.tableBodyBorder};
+  }
+  & .jcal_tg_allday_label {
+    color: ${theme.lightText};
+    font-size: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  & .jcal_tg_allday_cell {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 6px;
-    overflow: auto;
-    flex: 1 1 0;
-    min-height: 0;
+    gap: 2px;
+    min-width: 0;
+    min-height: 20px;
   }
-  & .jcal_empty {
+  & .jcal_tg_allday_note {
     color: ${theme.lightText};
     font-size: 11px;
     text-align: center;
-    padding: 12px 4px;
+    padding: 24px 4px;
   }
-  & .jcal_event_row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+  & .jcal_tg_allday_note_hidden {
+    display: none;
+  }
+
+  /* Scrollable hour body. HOUR_PX must match JalaliCalendar's HOUR_PX (48). */
+  & .jcal_tg_body {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 8px;
+  }
+  & .jcal_tg_grid {
+    position: relative;
+  }
+  & .jcal_tg_gutter {
+    position: relative;
+  }
+  & .jcal_tg_hour {
+    position: absolute;
+    inset-inline-end: 6px;
+    transform: translateY(-50%);
+    font-size: 10px;
+    color: ${theme.lightText};
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    line-height: 1;
+  }
+  & .jcal_tg_hour_first {
+    transform: translateY(2px);
+  }
+  & .jcal_tg_day {
+    position: relative;
+    background-color: ${theme.inputBg};
+    border: 1px solid ${theme.tableBodyBorder};
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: crosshair;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 47px,
+      ${theme.tableBodyBorder} 47px,
+      ${theme.tableBodyBorder} 48px);
+  }
+  & .jcal_tg_day_today {
+    border-color: ${theme.controlPrimaryBg};
+    box-shadow: inset 0 0 0 1px ${theme.controlPrimaryBg};
+  }
+  & .jcal_tg_event {
+    position: absolute;
+    z-index: 1;
     border: 0;
     border-radius: 4px;
-    padding: 2px 6px;
-    min-height: 22px;
-    font-size: 11px;
-    line-height: 1.4;
+    padding: 1px 5px;
+    overflow: hidden;
     cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
     background-color: var(--jcal-bg);
     color: var(--jcal-fg);
     text-align: start;
+    font-size: 10px;
+    line-height: 1.35;
   }
-  & .jcal_event_time {
-    font-variant-numeric: tabular-nums;
+  & .jcal_tg_event_time {
+    font-size: 9px;
     opacity: 0.85;
-    flex: none;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
-  & .jcal_event_title {
+  & .jcal_tg_event_title {
+    font-weight: 600;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  & .jcal_hidden_more {
-    color: ${theme.lightText};
+  /* Drag-selection rectangle; pointer-events none so the move/up listeners see the column. */
+  & .jcal_tg_selecting {
+    position: absolute;
+    z-index: 2;
+    right: 2px;
+    left: 2px;
+    background-color: ${theme.selection};
+    border: 1px solid ${theme.controlPrimaryBg};
+    border-radius: 4px;
+    pointer-events: none;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    overflow: hidden;
+  }
+  & .jcal_tg_selecting_label {
     font-size: 10px;
-    text-align: center;
-    padding-top: 2px;
-    border-top: 1px dashed ${theme.tableBodyBorder};
+    font-weight: 600;
+    padding: 2px 6px;
+    color: ${theme.text};
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   /* ---------- popover ---------- */

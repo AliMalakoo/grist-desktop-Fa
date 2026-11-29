@@ -1,8 +1,8 @@
 {
-   "breadcrumbs": {
+  "breadcrumbs": {
     "Home": "خانه"
   },
- "ACLUsers": {
+  "ACLUsers": {
     "View as": "مشاهده به‌عنوان",
     "Example Users": "کاربران نمونه",
     "Users from table": "کاربران از جدول"
@@ -977,6 +977,7 @@
     "Toggle": "کلید",
     "Date": "تاریخ",
     "DateTime": "تاریخ و زمان",
+    "Time": "ساعت",
     "Choice": "گزینه",
     "Choice List": "فهرست گزینه‌ها",
     "Reference": "ارجاع",

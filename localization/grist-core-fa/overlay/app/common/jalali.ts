@@ -140,13 +140,13 @@ function jalCal(jy: number, withLeap: boolean = true): JalCal | null {
   // ...and in the Gregorian calendar, up to the year gy.
   const leapG = truncDiv(gy, 4) - truncDiv((truncDiv(gy, 100) + 1) * 3, 4) - 150;
   const march = 20 + leapJ - leapG;
-  if (!withLeap) { return {leap: 0, gy, march}; }
+  if (!withLeap) { return { leap: 0, gy, march }; }
 
   // How many years have passed since the last leap year.
   if (jump - n < 6) { n = n - jump + truncDiv(jump + 4, 33) * 33; }
   let leap = truncMod(truncMod(n + 1, 33) - 1, 4);
   if (leap === -1) { leap = 4; }
-  return {leap, gy, march};
+  return { leap, gy, march };
 }
 
 /** Proleptic Gregorian date to Julian day number (the noon-based JDN of the date). */
@@ -165,7 +165,7 @@ export function jdnToGregorian(jdn: number): GregorianDate {
   const gd = truncDiv(truncMod(i, 153), 5) + 1;
   const gm = truncMod(truncDiv(i, 153), 12) + 1;
   const gy = truncDiv(j, 1461) - 100100 + truncDiv(8 - gm, 6);
-  return {gy, gm, gd};
+  return { gy, gm, gd };
 }
 
 export function jalaliToJdn(jy: number, jm: number, jd: number): number {
@@ -179,17 +179,15 @@ export function jalaliToJdn(jy: number, jm: number, jd: number): number {
 
 /** Julian day number to Jalali date. Throws for days outside the supported range. */
 export function jdnToJalali(jdn: number): JalaliDate {
-  const {gy} = jdnToGregorian(jdn);
+  const { gy } = jdnToGregorian(jdn);
   let jy = gy - 621;
   const r = jalCal(jy);
   if (!r) { throw new Error(`Unsupported Jalali year: ${jy}`); }
   const jdn1f = gregorianToJdn(gy, 3, r.march);
   let k = jdn - jdn1f;
-  let jm: number;
-  let jd: number;
   if (k >= 0) {
     if (k <= 185) {
-      return {jy, jm: 1 + truncDiv(k, 31), jd: truncMod(k, 31) + 1};
+      return { jy, jm: 1 + truncDiv(k, 31), jd: truncMod(k, 31) + 1 };
     }
     k -= 186;
   } else {
@@ -197,9 +195,9 @@ export function jdnToJalali(jdn: number): JalaliDate {
     k += 179;
     if (r.leap === 1) { k += 1; }
   }
-  jm = 7 + truncDiv(k, 30);
-  jd = truncMod(k, 30) + 1;
-  return {jy, jm, jd};
+  const jm = 7 + truncDiv(k, 30);
+  const jd = truncMod(k, 30) + 1;
+  return { jy, jm, jd };
 }
 
 export function gregorianToJalali(gy: number, gm: number, gd: number): JalaliDate {
@@ -266,7 +264,7 @@ export function toLatinDigits(text: string): string {
 
 /** Replace ASCII digits with Persian digits. */
 export function toPersianDigits(text: string): string {
-  return text.replace(/\d/g, (d) => PERSIAN_DIGITS[Number(d)]);
+  return text.replace(/\d/g, d => PERSIAN_DIGITS[Number(d)]);
 }
 
 // ---------------------------------------------------------------------------
@@ -355,7 +353,7 @@ function getUiLang(): string | undefined {
   // one and reading it would answer a question about a state that is about to change.
   if (_uiLangOverride !== undefined) { return _uiLangOverride; }
   const doc = (globalThis as any).document;
-  if (!doc || !doc.documentElement) { return undefined; }
+  if (!doc?.documentElement) { return undefined; }
   const lang = doc.documentElement.getAttribute("lang");
   if (lang && JALALI_LANGS.test(lang)) { return lang; }
   // The calendar preference may also be stated directly, which is how the server flags it.
@@ -440,7 +438,7 @@ const FORMAT_TOKEN_RE = new RegExp([
  * Everything before that point is ours to format; everything from it on is handed to moment
  * unchanged, so time zones, am/pm and custom time formats keep working as before.
  */
-export function splitDateFormat(format: string): {date: string, time: string, joiner: string} {
+export function splitDateFormat(format: string): { date: string, time: string, joiner: string } {
   const re = new RegExp(FORMAT_TOKEN_RE.source, "g");
   let match: RegExpExecArray | null;
   while ((match = re.exec(format)) !== null) {
@@ -451,11 +449,11 @@ export function splitDateFormat(format: string): {date: string, time: string, jo
       // squished together.
       const date = format.slice(0, match.index);
       const dateTrimmed = date.trim();
-      return {date: dateTrimmed, time: format.slice(match.index).trim(),
-              joiner: date.slice(dateTrimmed.length)};
+      return { date: dateTrimmed, time: format.slice(match.index).trim(),
+        joiner: date.slice(dateTrimmed.length) };
     }
   }
-  return {date: format, time: "", joiner: ""};
+  return { date: format, time: "", joiner: "" };
 }
 
 function pad2(n: number): string { return n < 10 ? `0${n}` : String(n); }
@@ -495,7 +493,7 @@ export const JALALI_PERSIAN_DIGITS: boolean = true;
 
 /** The format options Grist uses for Jalali dates, with room to override any of them. */
 export function jalaliFormatOptions(extra: JalaliFormatOptions = {}): JalaliFormatOptions {
-  return {digits: JALALI_PERSIAN_DIGITS ? "persian" : "latin", monthNames: "fa", weekdayNames: "fa", ...extra};
+  return { digits: JALALI_PERSIAN_DIGITS ? "persian" : "latin", monthNames: "fa", weekdayNames: "fa", ...extra };
 }
 
 /** Formats just the date tokens of `format`, using Jalali values. */
@@ -525,7 +523,7 @@ export function formatJalaliMoment(
     return null;
   }
   if (!isConvertibleJalaliYear(j.jy)) { return null; }
-  const {date, time, joiner} = splitDateFormat(format);
+  const { date, time, joiner } = splitDateFormat(format);
   const weekday = positiveMod(jalaliWeekdayIndex(j.jy, j.jm, j.jd) + (opts.weekdayOffset || 0), 7);
   const datePart = formatJalaliDatePart(j, weekday, date, opts);
   const timePart = time ? m.format(time) : "";
@@ -534,7 +532,7 @@ export function formatJalaliMoment(
 }
 
 /** moment's locale data is not part of a core Grist build, so render am/pm ourselves. */
-function withPersianDayPeriod(text: string): string {
+export function withPersianDayPeriod(text: string): string {
   return text.replace(/\b([AaPp])\.?\s?[Mm]\b/g, (match) => {
     return match.trim().toLowerCase().startsWith("a") ? "ق.ظ" : "ب.ظ";
   });
@@ -579,7 +577,6 @@ export function expandTwoDigitJalaliYear(yy: number, currentJy: number = jalaliT
   return best;
 }
 
-
 /** Words that may follow a Jalali date without making it something else, e.g. "1405 ه.ش". */
 function isJalaliQualifier(word: string): boolean {
   const flat = word.replace(/[\s.]/g, "");
@@ -595,17 +592,17 @@ function pickYearMonthDay(
   // A number over 31 cannot be a month or a day, so it is the year whatever the column's format
   // claims -- which is what lets "1405/9/6" be understood in a MM/DD/YYYY column, and "6/9/1405"
   // in a DD/MM/YYYY one.
-  const yearIndex = nums.findIndex((n) => n > 31);
+  const yearIndex = nums.findIndex(n => n > 31);
   if (yearIndex >= 0) {
     const year = nums[yearIndex];
-    const rest = nums.filter((n) => n !== year);
-    if (yearIndex === 0) { return {jy: year, jm: rest[0], jd: rest[1]}; }
+    const rest = nums.filter(n => n !== year);
+    if (yearIndex === 0) { return { jy: year, jm: rest[0], jd: rest[1] }; }
     // Year last: only the format can say which of the first two numbers is the month.
-    return order === "DMY" ? {jy: year, jm: rest[1], jd: rest[0]} : {jy: year, jm: rest[0], jd: rest[1]};
+    return order === "DMY" ? { jy: year, jm: rest[1], jd: rest[0] } : { jy: year, jm: rest[0], jd: rest[1] };
   }
-  if (order === "MDY") { return {jy: c, jm: a, jd: b}; }
-  if (order === "DMY") { return {jy: c, jm: b, jd: a}; }
-  return {jy: a, jm: b, jd: c};
+  if (order === "MDY") { return { jy: c, jm: a, jd: b }; }
+  if (order === "DMY") { return { jy: c, jm: b, jd: a }; }
+  return { jy: a, jm: b, jd: c };
 }
 
 /**
@@ -680,7 +677,7 @@ export function parseJalaliDateString(input: string, dateFormat?: string): Jalal
       return null;
     }
   } else if (nums.length >= 3) {
-    ({jy, jm, jd} = pickYearMonthDay(nums.slice(0, 3), dateFormatOrder(dateFormat)));
+    ({ jy, jm, jd } = pickYearMonthDay(nums.slice(0, 3), dateFormatOrder(dateFormat)));
   } else if (nums.length === 2) {
     const [a, b] = nums;
     if (a > 31 || b > 31) {
@@ -702,8 +699,7 @@ export function parseJalaliDateString(input: string, dateFormat?: string): Jalal
     } else {
       // A month and a day, in the order the format suggests; the year is this year.
       const order = dateFormatOrder(dateFormat);
-      if (order === "DMY") { jd = a; jm = b; }
-      else { jm = a; jd = b; }
+      if (order === "DMY") { jd = a; jm = b; } else { jm = a; jd = b; }
       jy = today.jy;
       yearGuessed = true;
     }
@@ -733,7 +729,7 @@ export function parseJalaliDateString(input: string, dateFormat?: string): Jalal
   // Out of the plausible Jalali range means it was a Gregorian date after all.
   if (jy < MIN_PLAUSIBLE_JALALI_YEAR || jy > MAX_PLAUSIBLE_JALALI_YEAR) { return null; }
 
-  return {jy, jm, jd, yearGuessed, monthGuessed, dayGuessed, time};
+  return { jy, jm, jd, yearGuessed, monthGuessed, dayGuessed, time };
 }
 
 /**
@@ -806,5 +802,5 @@ export function addJalaliMonths(j: JalaliDate, months: number): JalaliDate {
   const total = (j.jy * 12 + (j.jm - 1)) + months;
   const jy = Math.floor(total / 12);
   const jm = positiveMod(total, 12) + 1;
-  return {jy, jm, jd: Math.min(j.jd, jalaliMonthLength(jy, jm))};
+  return { jy, jm, jd: Math.min(j.jd, jalaliMonthLength(jy, jm)) };
 }

@@ -145,7 +145,7 @@ export const typeDefs: any = {
         editCons: "TextEditor",
         icon: "FieldTextbox",
         options: {
-          alignment: rtlDefault("center", "right"),
+          alignment: "center",
           wrap: undefined,
         },
       },
@@ -196,6 +196,23 @@ export const typeDefs: any = {
           timeFormat: "h:mma",
           isCustomDateFormat: false,
           isCustomTimeFormat: false,
+          alignment: rtlDefault("center", "left"),
+          jalali: null,               // See the Date widget above.
+        },
+      },
+    },
+    default: "TextBox",
+  },
+  Time: {
+    label: "Time",
+    icon: "Clock",
+    widgets: {
+      TextBox: {
+        cons: "TimeTextBox",
+        editCons: "TimeEditor",
+        icon: "FieldTextbox",
+        options: {
+          timeFormat: "HH:mm",
           alignment: rtlDefault("center", "left"),
           jalali: null,               // See the Date widget above.
         },

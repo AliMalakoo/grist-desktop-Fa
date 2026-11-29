@@ -10,6 +10,7 @@ import { copyToClipboard } from "app/client/lib/clipboardUtils";
 import { AsyncComputed, makeTestId, stopEvent } from "app/client/lib/domUtils";
 import { isRtlInterface, makeT } from "app/client/lib/localization";
 import { localStorageBoolObs } from "app/client/lib/localStorageObs";
+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { logTelemetryEvent } from "app/client/lib/telemetry";
 import { ViewFieldRec, ViewSectionRec } from "app/client/models/DocModel";
 import { ShareRec } from "app/client/models/entities/ShareRec";
@@ -26,8 +27,6 @@ import { confirmModal } from "app/client/ui2018/modals";
 import { INITIAL_FIELDS_COUNT } from "app/common/Forms";
 import { isOwner } from "app/common/roles";
 import { getGristConfig } from "app/common/urlUtils";
-
-import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 
 import { Computed, dom, Holder, IDomArgs, MultiHolder, Observable } from "grainjs";
 import * as ko from "knockout";

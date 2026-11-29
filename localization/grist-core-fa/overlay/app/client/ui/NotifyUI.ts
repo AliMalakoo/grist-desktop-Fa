@@ -1,5 +1,6 @@
 import { beaconOpenMessage, IBeaconOpenOptions } from "app/client/lib/helpScout";
 import { makeT } from "app/client/lib/localization";
+import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { logUpsellShown } from "app/client/lib/upsellTelemetry";
 import { AppModel } from "app/client/models/AppModel";
 import { ConnectState } from "app/client/models/ConnectState";
@@ -13,8 +14,6 @@ import { icon } from "app/client/ui2018/icons";
 import { menuCssClass } from "app/client/ui2018/menus";
 import { Memo, MemoKind } from "app/common/ACLPermissions";
 import { commonUrls } from "app/common/gristUrls";
-
-import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 
 import { dom, makeTestId, styled } from "grainjs";
 import { cssMenu, defaultMenuOptions, IOpenController } from "popweasel";

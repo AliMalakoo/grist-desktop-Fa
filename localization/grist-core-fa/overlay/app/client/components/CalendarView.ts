@@ -7,8 +7,8 @@ import {
   CalendarHost, CalendarWidget, CalendarWrapper, cssCalendarContainer, getCalendarColumns,
   Perspective, PERSPECTIVES,
 } from "app/client/components/CalendarWrapper";
-import { JalaliCalendar } from "app/client/components/JalaliCalendar";
 import { GristDoc } from "app/client/components/GristDoc";
+import { JalaliCalendar } from "app/client/components/JalaliCalendar";
 import { Delay } from "app/client/lib/Delay";
 import { isRtlInterface, makeT } from "app/client/lib/localization";
 import { ColumnRec, ViewSectionRec } from "app/client/models/DocModel";
@@ -129,9 +129,9 @@ export class CalendarView extends BaseView implements CalendarHost {
    * so the Jalali calendar has its own grid (JalaliCalendar). Both speak CalendarWidget.
    */
   public async init() {
-    const calendar: CalendarWidget | null = shouldUseJalali()
-      ? await JalaliCalendar.load(this, this._calendarDom, this._titleDom, this._perspective.get())
-      : await CalendarWrapper.load(this, this._calendarDom, this._titleDom, this._perspective.get());
+    const calendar: CalendarWidget | null = shouldUseJalali() ?
+      await JalaliCalendar.load(this, this._calendarDom, this._titleDom, this._perspective.get()) :
+      await CalendarWrapper.load(this, this._calendarDom, this._titleDom, this._perspective.get());
     if (!calendar) { return; }   // the section was disposed while the calendar module was loading
     this._calendar = this.autoDispose(calendar);
 

@@ -16,8 +16,8 @@ import {
   IFeature, ImplicitlyEnabledFeatures,
 } from "app/common/gristUrls";
 import { isAffirmative, replaceLiteral, replaceLiterals } from "app/common/gutil";
-import { languageDir } from "app/common/LanguageDirection";
 import { shouldUseJalali } from "app/common/jalali";
+import { languageDir } from "app/common/LanguageDirection";
 import { getTagManagerSnippet } from "app/common/tagManager";
 import { Document } from "app/common/UserAPI";
 import { SUPPORT_EMAIL } from "app/gen-server/lib/homedb/HomeDBManager";
@@ -279,7 +279,7 @@ export function getLanguageAttributes(req: express.Request, config: GristLoadCon
   // first, then the bare language subtag, and English if neither is offered.
   const lower = String(detected).toLowerCase();
   let lng: string;
-  if (supportedLngs && supportedLngs.length) {
+  if (supportedLngs?.length) {
     lng = supportedLngs.find(s => s.toLowerCase() === lower) ??
       supportedLngs.find(s => s.toLowerCase() === lower.split(/[-_]/)[0]) ?? "en";
   } else {

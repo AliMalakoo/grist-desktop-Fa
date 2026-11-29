@@ -1,6 +1,6 @@
 import { hooks } from "app/client/Hooks";
-import { languageDir } from "app/common/LanguageDirection";
 import { setJalaliUiLangOverride, shouldUseJalali } from "app/common/jalali";
+import { languageDir } from "app/common/LanguageDirection";
 import { getGristConfig } from "app/common/urlUtils";
 
 import { DomContents } from "grainjs";

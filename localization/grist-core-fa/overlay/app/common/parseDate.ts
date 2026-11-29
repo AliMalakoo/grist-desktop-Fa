@@ -1,5 +1,5 @@
 import { getDistinctValues, isNonNullish } from "app/common/gutil";
-import { jalaliDateStringToGregorian, shouldUseJalali } from "app/common/jalali";
+import { jalaliDateStringToGregorian, shouldUseJalali, toLatinDigits } from "app/common/jalali";
 
 import guessFormat from "@gristlabs/moment-guess/dist/bundle.js";
 import escapeRegExp from "lodash/escapeRegExp";
@@ -66,6 +66,20 @@ const UNAMBIGUOUS_FORMATS = [
 ];
 
 const TIME_REGEX = /(?:^|\s|T)(?:(\d\d?)(?::(\d\d?)(?::(\d\d?))?)?|(\d\d?)(\d\d))\s*([ap]m?)?$/i;
+
+// Persian/Arabic-Indic/fullwidth digits and bidi marks come along for free with Persian text;
+// normalize once here so that no caller has to remember. Timestamps qualify too.
+const BIDI_CONTROL_RE = /[\u061C\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+export function normalizeTypedDateText(text: string): string {
+  return toLatinDigits(text.replace(BIDI_CONTROL_RE, ""));
+}
+
+/** The meridiem a Persian writer actually types; map it to AM/PM before the time regex. */
+function normalizeMeridiem(text: string): string {
+  return text
+    .replace(/ق\.?\s*ظ\.?/gu, "AM")
+    .replace(/ب\.?\s*ظ\.?/gu, "PM");
+}
 // [^a-zA-Z] because no letters are allowed directly before the abbreviation
 const UTC_REGEX = /[^a-zA-Z](UTC?|GMT|Z)$/i;
 const NUMERIC_TZ_REGEX = /([+-]\d\d?)(?::?(\d\d))?$/i;
@@ -122,6 +136,7 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
   if (!date) {
     return null;
   }
+  date = normalizeTypedDateText(date);
 
   // If this looks like a timestamp (string with 9 or more digits), just return it.
   const timestamp = parseTimeStamp(date);
@@ -177,6 +192,7 @@ export function parseDateStrict(
   if (!date) {
     return;
   }
+  date = normalizeTypedDateText(date);
   // If this looks like a timestamp (string with 9 or more digits), just return it.
   const timestamp = parseTimeStamp(date);
   if (timestamp !== null) {
@@ -203,7 +219,7 @@ export function parseDateStrict(
 }
 
 export function parseDateTime(dateTime: string, options: ParseOptions): number | undefined {
-  dateTime = dateTime.trim();
+  dateTime = normalizeTypedDateText(dateTime.trim());
   if (!dateTime) {
     return;
   }
@@ -346,6 +362,7 @@ function parseTimeZone(str: string, timezone: string): { remaining: string, tzOf
 // standardized HH:mm:ss format.
 // This turns out easier than coaxing moment to parse time sensibly and flexibly.
 function standardizeTime(timeString: string): { remaining: string, time: string } | undefined {
+  timeString = normalizeMeridiem(normalizeTypedDateText(timeString));
   const match = TIME_REGEX.exec(timeString);
   if (!match) {
     return;
@@ -422,6 +439,7 @@ export function guessDateFormats(values: (string | null)[], timezone: string = "
 
 export const dateFormatOptions = [
   "YYYY-MM-DD",
+  "YYYY/MM/DD",
   "MM-DD-YYYY",
   "MM/DD/YYYY",
   "MM-DD-YY",

@@ -7,7 +7,7 @@ export interface WidgetOptions extends NumberFormatOptions {
   dateFormat?: string;
   timeFormat?: string;
   /** Show and read Date/DateTime values on the Jalali (Persian solar) calendar. */
-  jalali?: boolean;
+  jalali?: boolean | null;
   widget?: "HyperLink";
   choices?: string[];
 }

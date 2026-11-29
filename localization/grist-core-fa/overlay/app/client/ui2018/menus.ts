@@ -1,9 +1,9 @@
 import { MenuCommand } from "app/client/components/commandList";
 import { FocusLayer } from "app/client/lib/FocusLayer";
 import { isRtlInterface, makeT } from "app/client/lib/localization";
+import { rtlPlacement, rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { testPendingMenuActions } from "app/client/lib/testPendingOps";
 import { NeedUpgradeError, reportError } from "app/client/models/errors";
-import { rtlPlacement, rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { textButton } from "app/client/ui2018/buttons";
 import { cssCheckboxSquare, cssLabel, cssLabelText } from "app/client/ui2018/checkbox";
 import { testId, theme, vars } from "app/client/ui2018/cssVars";
@@ -449,7 +449,9 @@ export function multiSelect<T>(selectedOptions: MutableObsArray<T>,
     icon("Dropdown"),
     (elem) => {
       // Pin the un-mirrored anchor: rtlSetPopupToCreateDom mirrors it once here.
-      rtlSetPopupToCreateDom(elem, ctl => buildMultiSelectMenu(ctl), { ...weasel.defaultMenuOptions, placement: "bottom-start" });
+      rtlSetPopupToCreateDom(elem, ctl => buildMultiSelectMenu(ctl), {
+        ...weasel.defaultMenuOptions, placement: "bottom-start",
+      });
     },
     dom.style("border", (use) => {
       return options.error && use(options.error) ?

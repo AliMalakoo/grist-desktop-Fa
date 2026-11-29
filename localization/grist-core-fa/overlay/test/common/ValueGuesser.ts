@@ -192,7 +192,7 @@ describe("ValueGuesser", function() {
           widgetOptions: {
             dateFormat: "YYYY/MM/DD",
             timeFormat: "",
-            isCustomDateFormat: true,
+            isCustomDateFormat: false,
             isCustomTimeFormat: true,
           },
         },
@@ -226,7 +226,7 @@ describe("ValueGuesser", function() {
           widgetOptions: {
             dateFormat: "YYYY/MM/DD",
             timeFormat: "",
-            isCustomDateFormat: true,
+            isCustomDateFormat: false,
             isCustomTimeFormat: true,
           },
         },
@@ -258,7 +258,7 @@ describe("ValueGuesser", function() {
           widgetOptions: {
             dateFormat: "YYYY/MM/DD",
             timeFormat: "",
-            isCustomDateFormat: true,
+            isCustomDateFormat: false,
             isCustomTimeFormat: true,
           },
         },
@@ -275,7 +275,7 @@ describe("ValueGuesser", function() {
           widgetOptions: {
             dateFormat: "YYYY/MM/DD",
             timeFormat: "HH:mm",
-            isCustomDateFormat: true,
+            isCustomDateFormat: false,
             isCustomTimeFormat: false,
           },
         },

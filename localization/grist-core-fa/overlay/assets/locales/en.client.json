@@ -702,6 +702,7 @@
         "Toggle": "Toggle",
         "Date": "Date",
         "DateTime": "DateTime",
+        "Time": "Time",
         "Choice": "Choice",
         "Choice List": "Choice List",
         "Reference": "Reference",
@@ -1189,7 +1190,7 @@
         "WIDGET DESCRIPTION": "WIDGET DESCRIPTION"
     },
     "breadcrumbs": {
-    "Home": "Home",
+        "Home": "Home",
         "You may make edits, but they will create a new copy and will\nnot affect the original document.": "You may make edits, but they will create a new copy and will\nnot affect the original document.",
         "fiddle": "fiddle",
         "override": "override",
