@@ -78,10 +78,11 @@ jobs:
         run: |
           yarn run build:tests
           export NODE_PATH="$(node -p "['core/_build','core/_build/ext','core/_build/stubs'].map(p => require('path').resolve(p)).join(require('path').delimiter)")"
-          # parseDate.js is left out on purpose: it needs moment 2.29.4 from core's own
-          # lockfile, while this workspace resolves moment-timezone's nested moment to 2.30.1,
-          # where strict single-digit tokens reject leading zeros. That mismatch is upstream
-          # and unrelated to the Persian layer; the layer's own tests are listed here.
+          # moment is pinned to 2.29.4 for the whole workspace (package.json resolutions), the
+          # same version core pins, so moment-timezone no longer pulls its own 2.30.1 -- whose
+          # strict single-digit tokens reject leading zeros and would break the layer's typed-date
+          # tests. parseDate.js stays out of this list: it is an upstream suite the workflow does
+          # not need, the layer's own tests are listed here.
           node ./node_modules/mocha/bin/mocha.js \
             core/_build/test/common/jalali.js \
             core/_build/test/common/ValueFormatter.js \
@@ -151,10 +152,11 @@ jobs:
         run: |
           yarn run build:tests
           export NODE_PATH="$(node -p "['core/_build','core/_build/ext','core/_build/stubs'].map(p => require('path').resolve(p)).join(require('path').delimiter)")"
-          # parseDate.js is left out on purpose: it needs moment 2.29.4 from core's own
-          # lockfile, while this workspace resolves moment-timezone's nested moment to 2.30.1,
-          # where strict single-digit tokens reject leading zeros. That mismatch is upstream
-          # and unrelated to the Persian layer; the layer's own tests are listed here.
+          # moment is pinned to 2.29.4 for the whole workspace (package.json resolutions), the
+          # same version core pins, so moment-timezone no longer pulls its own 2.30.1 -- whose
+          # strict single-digit tokens reject leading zeros and would break the layer's typed-date
+          # tests. parseDate.js stays out of this list: it is an upstream suite the workflow does
+          # not need, the layer's own tests are listed here.
           node ./node_modules/mocha/bin/mocha.js \
             core/_build/test/common/jalali.js \
             core/_build/test/common/ValueFormatter.js \

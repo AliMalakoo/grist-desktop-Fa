@@ -47,7 +47,8 @@
   },
   "resolutions": {
     "jquery": "3.5.0",
-    "ts-interface-checker": "1.0.2"
+    "ts-interface-checker": "1.0.2",
+    "moment": "2.29.4"
   },
   "build": {
     "appId": "com.getgrist.grist",
