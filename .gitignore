@@ -12,3 +12,9 @@ NOTES.txt
 dock
 .flatpak-tmp/
 test-logs
+
+# The vendored Persian layer (localization/grist-core-fa) is a verbatim snapshot of
+# another repository and must be committed in full: build-time rules above (such as
+# tsconfig.json or _build) would otherwise silently drop files the layer needs.
+!localization/grist-core-fa/
+!localization/grist-core-fa/**

@@ -62,6 +62,10 @@ jobs:
         if: startsWith(matrix.os, 'ubuntu')
         run: node ./scripts/check-metainfo-version-matches.js
 
+      - name: Check the vendored Persian layer is committed in full
+        if: startsWith(matrix.os, 'ubuntu')
+        run: node ./scripts/check-vendored-files.js
+
       - name: Hooks and crooks
         run: yarn run setup
         env:
