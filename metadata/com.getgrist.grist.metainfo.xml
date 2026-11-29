@@ -66,6 +66,14 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.8.0" date="2026-11-29">
+      <description>
+        <p>Updates the Persian layer to grist-core-fa 0675a35: the Jalali date editor now understands typed dates (hyphen or slash, Persian digits, weekday names) and its hint reads as a Jalali date</p>
+        <p>Corrupt document settings no longer take down date, time or number editing; numbers open for editing with the document's own decimal separator</p>
+        <p>Removes the duplicated chart-builder and record-selector widgets from the bundled gallery</p>
+        <p>Keeps core Grist v1.7.22 (6346baff)</p>
+      </description>
+    </release>
     <release version="0.7.0" date="2026-11-29">
       <description>
         <p>Updates the Persian layer to grist-core-fa d737cdf: a Time column type, Iranian toman (IRT) currency, an hourly grid with drag-to-create events in the Jalali calendar, and an xlsx export fix for Time columns</p>

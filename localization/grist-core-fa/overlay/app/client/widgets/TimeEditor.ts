@@ -6,7 +6,7 @@
  */
 import { FieldOptions } from "app/client/widgets/NewBaseEditor";
 import { NTextEditor } from "app/client/widgets/NTextEditor";
-import { shouldUseJalali } from "app/common/jalali";
+import { peekDocSettingsLocale, shouldUseJalali } from "app/common/jalali";
 import { DEFAULT_CLOCK_FORMAT, formatTimeOfDay, parseTimeOfDay } from "app/common/timeOfDay";
 
 interface TimeWidgetOptions { timeFormat?: string, jalali?: boolean | null }
@@ -19,7 +19,7 @@ export class TimeEditor extends NTextEditor {
     const timeFormat = widgetOpts?.timeFormat ?? DEFAULT_CLOCK_FORMAT;
     let { editValue } = options;
     if (editValue === undefined && options.state === undefined && typeof options.cellValue === "number") {
-      const jalali = shouldUseJalali(widgetOpts?.jalali, options.field.documentSettings?.peek()?.locale);
+      const jalali = shouldUseJalali(widgetOpts?.jalali, peekDocSettingsLocale(options.field.documentSettings));
       editValue = formatTimeOfDay(options.cellValue, timeFormat, jalali);
     }
     super({ ...options, editValue });

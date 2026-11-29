@@ -2306,10 +2306,10 @@ index ace277b4e..d9b59a8d1 100644
          // Close if clicking into the background. (The default modal's behavior for this isn't
          // triggered because our content covers the whole screen.)
 diff --git a/app/client/widgets/DateEditor.ts b/app/client/widgets/DateEditor.ts
-index 49b75d29f..9ed5723b7 100644
+index 49b75d29f..f37f6da51 100644
 --- a/app/client/widgets/DateEditor.ts
 +++ b/app/client/widgets/DateEditor.ts
-@@ -1,9 +1,20 @@
+@@ -1,9 +1,21 @@
  import { CommandGroup, createGroup } from "app/client/components/commands";
  import { loadScript } from "app/client/lib/loadScript";
  import { detectCurrentLang } from "app/client/lib/localization";
@@ -2324,13 +2324,14 @@ index 49b75d29f..9ed5723b7 100644
 +  JalaliDate,
 +  jalaliFormatOptions,
 +  jalaliWeekdayIndex,
++  peekDocSettingsLocale,
 +  shouldUseJalali,
 +  splitDateFormat,
 +} from "app/common/jalali";
  import { parseDate, TWO_DIGIT_YEAR_THRESHOLD } from "app/common/parseDate";
  
  import { dom } from "grainjs";
-@@ -21,13 +32,21 @@ monkeyPatchDatepicker();
+@@ -21,13 +33,21 @@ monkeyPatchDatepicker();
  /**
   * DateEditor - Editor for Date type. Includes a dropdown datepicker.
   *  See reference: http://bootstrap-datepicker.readthedocs.org/en/latest/index.html
@@ -2352,7 +2353,7 @@ index 49b75d29f..9ed5723b7 100644
  
    constructor(
      options: FieldOptions,
-@@ -37,13 +56,20 @@ export class DateEditor extends NTextEditor {
+@@ -37,13 +57,27 @@ export class DateEditor extends NTextEditor {
  
      // Update moment format string to represent a date unambiguously.
      this.safeFormat = makeFullMomentFormat(this._dateFormat || "");
@@ -2360,9 +2361,12 @@ index 49b75d29f..9ed5723b7 100644
 +    // decides, the same way the display path reads it. Falling back to the interface language
 +    // or a document-wide hint made typed dates parse on the wrong calendar whenever the
 +    // document locale was not picked up (e.g. English UI over a Persian document).
++    // The document settings JSON is read defensively: a corrupt string must not take down the
++    // editor (for it the whole date cell would become uneditable); the calendar falls back to
++    // the document/ui language, the same rule the display side applies in that case.
 +    this.jalali = shouldUseJalali(
 +      this.options.field.widgetOptionsJson.peek().jalali,
-+      this.options.field.documentSettings?.peek()?.locale);
++      peekDocSettingsLocale(this.options.field.documentSettings));
  
      // Set placeholder to current date(time), unless in read-only mode.
      if (!options.readonly) {
@@ -2370,11 +2374,15 @@ index 49b75d29f..9ed5723b7 100644
        // TODO: this.timezone is better for DateTime; gristDoc.docInfo.timezone.peek() is better for Date.
        const defaultTimezone = moment.tz.guess();
 -      const placeholder = moment.tz(defaultTimezone).format(this.safeFormat);
-+      const placeholder = this._formatMoment(moment.tz(defaultTimezone), this.safeFormat);
++      const now = moment.tz(defaultTimezone);
++      // In a Jalali column the hint must read as a Jalali date (همان تقویمی که سلول نشان
++      // می‌دهد), not a Gregorian one -- typing the hint back must round-trip.
++      const placeholder = this.jalali ?
++        this._formatMoment(now, this.safeFormat) : now.format(this.safeFormat);
        this.textInput.setAttribute("placeholder", placeholder);
      }
  
-@@ -60,8 +86,12 @@ export class DateEditor extends NTextEditor {
+@@ -60,8 +94,12 @@ export class DateEditor extends NTextEditor {
          datepickerFocus: () => { this._allowKeyboardNav(true); },
        };
        const datepickerCommandGroup = this.autoDispose(createGroup(datepickerCommands, this, true));
@@ -2389,7 +2397,7 @@ index 49b75d29f..9ed5723b7 100644
      }
    }
  
-@@ -69,6 +99,7 @@ export class DateEditor extends NTextEditor {
+@@ -69,6 +107,7 @@ export class DateEditor extends NTextEditor {
      const timestamp = parseDate(this.textInput.value, {
        dateFormat: this.safeFormat,
        timezone: this.timezone,
@@ -2397,7 +2405,7 @@ index 49b75d29f..9ed5723b7 100644
      });
      return timestamp !== null ? timestamp : this.textInput.value;
    }
-@@ -76,22 +107,94 @@ export class DateEditor extends NTextEditor {
+@@ -76,22 +115,94 @@ export class DateEditor extends NTextEditor {
    // Moment value formatting helper.
    protected formatValue(value: CellValue, formatString: string | undefined, shouldFallBackToValue: boolean) {
      if (typeof value === "number" && formatString) {
@@ -2594,6 +2602,28 @@ index d83abe284..d8466f028 100644
      });
      return timestamp !== null ? timestamp :
        (date && time ? `${date} ${time}` : date || time);
+diff --git a/app/client/widgets/NumericEditor.ts b/app/client/widgets/NumericEditor.ts
+index a4b756045..b80fb6b40 100644
+--- a/app/client/widgets/NumericEditor.ts
++++ b/app/client/widgets/NumericEditor.ts
+@@ -1,5 +1,6 @@
+ import { FieldOptions } from "app/client/widgets/NewBaseEditor";
+ import { NTextEditor } from "app/client/widgets/NTextEditor";
++import { peekDocSettingsLocale } from "app/common/jalali";
+ 
+ export class NumericEditor extends NTextEditor {
+   constructor(protected options: FieldOptions) {
+@@ -7,7 +8,9 @@ export class NumericEditor extends NTextEditor {
+       // If opening a number for editing, we render it using the basic string representation (e.g.
+       // no currency symbols or groupings), but it's important to use the right locale so that the
+       // number can be parsed back (e.g. correct decimal separator).
+-      const locale = options.field.documentSettings.peek().locale;
++      // Corrupt document settings must not take the numeric editor down either; an absent
++      // locale is fine for NumberFormat (it just uses the runtime default).
++      const locale = peekDocSettingsLocale(options.field.documentSettings);
+       const fmt = new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 20 });
+       const editValue = fmt.format(options.cellValue);
+       options = { ...options, editValue };
 diff --git a/app/client/widgets/Reference.ts b/app/client/widgets/Reference.ts
 index 2e4b197d0..f7f5e9221 100644
 --- a/app/client/widgets/Reference.ts

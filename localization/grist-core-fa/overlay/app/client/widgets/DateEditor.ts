@@ -12,6 +12,7 @@ import {
   JalaliDate,
   jalaliFormatOptions,
   jalaliWeekdayIndex,
+  peekDocSettingsLocale,
   shouldUseJalali,
   splitDateFormat,
 } from "app/common/jalali";
@@ -60,16 +61,23 @@ export class DateEditor extends NTextEditor {
     // decides, the same way the display path reads it. Falling back to the interface language
     // or a document-wide hint made typed dates parse on the wrong calendar whenever the
     // document locale was not picked up (e.g. English UI over a Persian document).
+    // The document settings JSON is read defensively: a corrupt string must not take down the
+    // editor (for it the whole date cell would become uneditable); the calendar falls back to
+    // the document/ui language, the same rule the display side applies in that case.
     this.jalali = shouldUseJalali(
       this.options.field.widgetOptionsJson.peek().jalali,
-      this.options.field.documentSettings?.peek()?.locale);
+      peekDocSettingsLocale(this.options.field.documentSettings));
 
     // Set placeholder to current date(time), unless in read-only mode.
     if (!options.readonly) {
       // Use the default local timezone to format the placeholder date.
       // TODO: this.timezone is better for DateTime; gristDoc.docInfo.timezone.peek() is better for Date.
       const defaultTimezone = moment.tz.guess();
-      const placeholder = this._formatMoment(moment.tz(defaultTimezone), this.safeFormat);
+      const now = moment.tz(defaultTimezone);
+      // In a Jalali column the hint must read as a Jalali date (همان تقویمی که سلول نشان
+      // می‌دهد), not a Gregorian one -- typing the hint back must round-trip.
+      const placeholder = this.jalali ?
+        this._formatMoment(now, this.safeFormat) : now.format(this.safeFormat);
       this.textInput.setAttribute("placeholder", placeholder);
     }
 

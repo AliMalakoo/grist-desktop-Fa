@@ -44,6 +44,7 @@ app/client/widgets/AttachmentsEditor.ts
 app/client/widgets/DateEditor.ts
 app/client/widgets/DateTextBox.js
 app/client/widgets/DateTimeEditor.ts
+app/client/widgets/NumericEditor.ts
 app/client/widgets/Reference.ts
 app/client/widgets/ReferenceEditor.ts
 app/client/widgets/ReferenceList.ts

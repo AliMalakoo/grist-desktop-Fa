@@ -386,6 +386,25 @@ export function shouldUseJalali(explicit?: boolean | null, docLocale?: string | 
   return isJalaliLocale(docLocale) || isJalaliLocale(_docLocale) || isJalaliLocale(getUiLang());
 }
 
+/**
+ * Reads the `locale` out of a documentSettings observable, returning undefined instead of
+ * throwing when the JSON behind it is corrupt. A ko computed backed by a bad JSON string throws
+ * on evaluation, and the editors that peeked it bare took the whole date/time cell down with
+ * them; the calendar decision then has no locale to work from and falls back to the document
+ * and interface languages, which is what the display side ends up doing in that case anyway.
+ */
+export function peekDocSettingsLocale(
+  docSettings: { peek?: () => any } | null | undefined,
+): string | undefined {
+  try {
+    const value = docSettings?.peek?.();
+    const locale = value?.locale;
+    return typeof locale === "string" ? locale : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Formatting
 // ---------------------------------------------------------------------------
@@ -585,6 +604,29 @@ function isJalaliQualifier(word: string): boolean {
     flat === "AP" || flat === "AHs";
 }
 
+/**
+ * Persian/Arabic weekday names (and their one- and two-letter abbreviations, plus the ASCII
+ * spellings a Persian writer may paste) are part of a Jalali date the way a weekday is part of
+ * an English one ("Friday, 27 November 2026"), not a qualifier: "شنبه، ۱۴۰۵/۰۶/۰۶" names exactly
+ * one date. They carry no calendar information of their own, so they are ignored when reading a
+ * date rather than rejected, the same way the qualifiers above are.
+ */
+const WEEKDAY_WORDS = new Set<string>();
+for (const raw of [
+  ...JALALI_WEEKDAYS_FA,
+  ...JALALI_WEEKDAYS_SHORT_FA,
+  "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
+  "Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri",
+]) {
+  WEEKDAY_WORDS.add(normalizeMonthName(raw));
+  WEEKDAY_WORDS.add(normalizeMonthName(raw).replace(/[\s.\u200c-]/g, ""));
+}
+/** Whether the word is a weekday name in Persian/Arabic or English, ignoring ZWNJ and spaces. */
+function isJalaliWeekday(word: string): boolean {
+  const key = normalizeMonthName(word);
+  return WEEKDAY_WORDS.has(key) || WEEKDAY_WORDS.has(key.replace(/[\s.\u200c-]/g, ""));
+}
+
 function pickYearMonthDay(
   nums: number[], order: string,
 ): { jy: number | null, jm: number | null, jd: number | null } {
@@ -644,7 +686,7 @@ export function parseJalaliDateString(input: string, dateFormat?: string): Jalal
   for (const word of words) {
     const found = jalaliMonthFromName(word);
     if (found !== null) { monthFromName = found; break; }
-    if (!isJalaliQualifier(word)) { return null; }
+    if (!isJalaliQualifier(word) && !isJalaliWeekday(word)) { return null; }
   }
 
   const nums = (text.match(/\d+/g) || []).map(s => parseInt(s, 10)).filter(Number.isFinite);

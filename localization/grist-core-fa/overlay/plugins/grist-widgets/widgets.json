@@ -111,30 +111,6 @@
     "isGristLabsMaintained": true
   },
   {
-    "name": "Chart builder",
-    "url": "./chart-builder/v0/",
-    "widgetId": "@grist-widgets/chart-builder/v0",
-    "published": true,
-    "accessLevel": "full",
-    "renderAfterReady": false,
-    "description": "Bar, line, area, pie, radar or combined charts of a table, grouped by a column, in the theme's colours.",
-    "authors": [
-      {
-        "name": "grist-widget-sdk",
-        "url": "https://github.com/ArthurBlanchon/grist-widget-sdk"
-      }
-    ],
-    "isGristLabsMaintained": false,
-    "lastUpdatedAt": "2026-11-28T00:00:00.000Z",
-    "gristWidgetSdk": {
-      "schema": 1,
-      "channel": "v0",
-      "version": "0.3.4",
-      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/chart-builder",
-      "license": "MIT"
-    }
-  },
-  {
     "name": "Copy to clipboard",
     "url": "./clipboard/index.html",
     "widgetId": "@gristlabs/widget-clipboard",
@@ -746,30 +722,6 @@
       "channel": "v0",
       "version": "0.2.4",
       "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-editor",
-      "license": "MIT"
-    }
-  },
-  {
-    "name": "Record selector",
-    "url": "./record-selector/v0/",
-    "widgetId": "@grist-widgets/record-selector/v0",
-    "published": true,
-    "accessLevel": "read table",
-    "renderAfterReady": false,
-    "description": "Find a row by typing part of its name, and pick it: linked widgets follow.",
-    "authors": [
-      {
-        "name": "grist-widget-sdk",
-        "url": "https://github.com/ArthurBlanchon/grist-widget-sdk"
-      }
-    ],
-    "isGristLabsMaintained": false,
-    "lastUpdatedAt": "2026-11-28T00:00:00.000Z",
-    "gristWidgetSdk": {
-      "schema": 1,
-      "channel": "v0",
-      "version": "0.2.3",
-      "repository": "https://github.com/ArthurBlanchon/grist-widget-sdk/tree/main/widgets/record-selector",
       "license": "MIT"
     }
   },

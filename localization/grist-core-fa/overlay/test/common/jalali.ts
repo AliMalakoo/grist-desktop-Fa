@@ -241,6 +241,25 @@ describe("jalali", function() {
       assert.equal(jalaliDateStringToGregorian("Azar 6, 1405", "MMMM D, YYYY"), "2026-11-27");
     });
 
+    it("should accept both hyphen and slash separators for a typed date", function() {
+      // Typing is free-form; the cell editor hands the string straight here, so the hyphenated
+      // variant must convert exactly like the slashed one.
+      const ts = (s: string) => parseDate(s, { dateFormat: "YYYY-MM-DD", timezone: "UTC", jalali: true });
+      assert.equal(ts("1405-06-01"), ts("1405/06/01"));
+      assert.equal(ts("1405-06-01"), Math.floor(Date.UTC(2026, 7, 23) / 1000));
+      assert.equal(ts("۱۴۰۵-۰۶-۰۱"), Math.floor(Date.UTC(2026, 7, 23) / 1000));
+      assert.equal(jalaliDateStringToGregorian("1405-06-01", "YYYY-MM-DD"), "2026-08-23");
+      assert.equal(jalaliDateStringToGregorian("1405/06/01", "YYYY/MM/DD"), "2026-08-23");
+    });
+
+    it("should ignore a weekday name typed with the date", function() {
+      // A column formatted with a weekday token («شنبه، ۱۴۰۵/۰۶/۰۶») hands the editor exactly
+      // this text when the value is written back, so it has to parse as the same date.
+      assert.equal(jalaliDateStringToGregorian("شنبه، ۱۴۰۵/۰۶/۰۶", "YYYY/MM/DD"), "2026-08-28");
+      assert.equal(jalaliDateStringToGregorian("جمعه 1405-06-01", "YYYY-MM-DD"), "2026-08-23");
+      assert.equal(jalaliDateStringToGregorian("Saturday, 1405/06/06", "YYYY/MM/DD"), "2026-08-28");
+    });
+
     it("should accept a bare year as the first of Farvardin", function() {
       assert.deepEqual(dates(parseJalaliDateString("1403")), { jy: 1403, jm: 1, jd: 1 });
       assert.deepEqual(dates(parseJalaliDateString("۱۴۰۵ ه.ش")), { jy: 1405, jm: 1, jd: 1 });

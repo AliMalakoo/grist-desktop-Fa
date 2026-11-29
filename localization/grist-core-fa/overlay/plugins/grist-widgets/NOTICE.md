@@ -28,9 +28,14 @@ Released, immutable builds from the `widgets-dist` branch, bundled under
 `<slug>/v0/` (the major-channel install URL upstream publishes to Grist's
 widget list). Catalog ids: `@grist-widgets/<slug>/v0`.
 Not included: `map` and `mail-merge`.
-Bundled: attachment-viewer, bulk-editor, chart-builder, document-template,
+Bundled: attachment-viewer, bulk-editor, document-template,
 duplicate-finder, file-uploader, gantt, grouped-view, kanban-board,
-mermaid-diagram, record-editor, record-selector, schema-viewer, signature-pad.
+mermaid-diagram, record-editor, schema-viewer, signature-pad.
+
+Deliberately removed duplicates (Persian fork): `chart-builder` (SDK) and
+`record-selector` (SDK) — they duplicate the official gristlabs gallery widgets
+`chart` (@gristlabs/widget-chart) and `drop-down` (@gristlabs/widget-drop-down),
+respectively. The official widgets are kept.
 Each widget keeps its own THIRD-PARTY-NOTICES.txt and licenses.json.
 
 ## Runtime network use
