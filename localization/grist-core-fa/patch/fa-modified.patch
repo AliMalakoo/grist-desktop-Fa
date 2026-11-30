@@ -6475,6 +6475,85 @@ index 6eabcd8cc..6169930d6 100644
    it("should require 90% of values to be parsed", function() {
      // 90% of the strings can be parsed to numbers, so guess Numeric.
      check(
+diff --git a/test/nbrowser/CalendarView.ts b/test/nbrowser/CalendarView.ts
+index a285b8ed4..761524998 100644
+--- a/test/nbrowser/CalendarView.ts
++++ b/test/nbrowser/CalendarView.ts
+@@ -332,30 +332,57 @@ describe("CalendarView", function() {
+     assert.isFalse(await driver.find(".test-record-card-popup-overlay").isPresent());
+   });
+ 
+-  it("creates a row and opens the Record Card when the grid is dragged", async function() {
+-    // Drag on an empty grid to select a time range. With TUI's create-event form popup off
+-    // (useFormPopup: false), this adds a Grist row for the range and opens Grist's Record Card on
+-    // it, rather than showing TUI's own popup.
+-    const day = await gotoCleanDay(9);
+-    const grid = await driver.find(".test-calendar-widget");
++  for (const perspective of ["day", "week"]) {
++    it(`does not create rows from grid gestures in ${perspective} view`, async function() {
++      // The latest Persian layer makes TUI day/week display-only for creation. Existing events
++      // may still be moved and opened (covered above); empty-grid gestures must not add rows.
++      await gotoCleanDay(9);
++      await driver.find(`.test-calendar-perspective-${perspective}`).click();
++      const before = await getTableRowIds();
++      const grid = await driver.find(".test-calendar-widget");
++      await driver.withActions(a => a
++        .move({ origin: grid, x: 0, y: -60 }).press()
++        .move({ origin: grid, x: 0, y: -50 }).pause(120)
++        .move({ origin: grid, x: 0, y: 60 }).pause(120).release());
++      await driver.withActions(a => a.doubleClick(grid));
++      await driver.sleep(300);  // Allow TUI's debounced click handling to run before a negative check.
++      await gu.waitForServer();
++      assert.deepEqual(await getTableRowIds(), before);
++      assert.isFalse(await driver.find(".test-record-card-popup-overlay").isPresent());
++      assert.isFalse(await driver.find(".toastui-calendar-popup-container").isPresent());
++      assert.isNull(await getEventByTitle("New Event"));
++    });
++  }
++
++  it("creates a row and opens the Record Card when the month grid is dragged", async function() {
++    // Switching back from display-only day/week must restore real drag-to-create in month view.
++    // Use an otherwise-empty future month and the middle of a week, away from date headings.
++    await gotoCleanDay(39);
++    await driver.find(".test-calendar-perspective-month").click();
++    assert.equal(await getViewName(), "month");
++    const before = await getTableRowIds();
++    const cells = await driver.findElements(By.css(".test-calendar-widget .toastui-calendar-daygrid-cell"));
++    assert.isAtLeast(cells.length, 21);
+     await driver.withActions(a => a
+-      .move({ origin: grid, x: 0, y: -60 })
+-      .press()
+-      .move({ origin: grid, x: 0, y: -50 })
+-      .pause(120)
+-      .move({ origin: grid, x: 0, y: 60 })
+-      .pause(120)
+-      .release());
++      .move({ origin: cells[15] }).press()
++      .move({ origin: cells[15], x: 5 }).pause(120)
++      .move({ origin: cells[17] }).pause(120).release());
++    await driver.findWait(".test-record-card-popup-overlay", 3000);
+     await gu.waitForServer();
+-    // Grist's Record Card opens (not TUI's create-event form popup), and a new event lands on the day.
+-    assert.isTrue(await driver.findWait(".test-record-card-popup-overlay", 2000).isDisplayed());
++    assert.lengthOf(await getTableRowIds(), before.length + 1);
+     assert.isFalse(await driver.find(".toastui-calendar-popup-container").isPresent());
+     await driver.wait(async () => Boolean(await getEventByTitle("New Event")), 2000);
+     const event = await getEventByTitle("New Event");
+-    assert.equal(moment(event!.startMs).format("YYYY-MM-DD"), day);
+-    // The card and the placeholder "New Event" row are cleaned up by the afterEach teardown.
++    assert.isTrue(event!.isAllDay);
++    assert.isAtLeast(event!.endMs! - event!.startMs!, 24 * 3600 * 1000);
+   });
+ 
++  async function getTableRowIds(): Promise<number[]> {
++    return driver.executeScript(`
++      return window.gristDocPageModel.gristDoc.get().docData.getTable("Table1").getRowIds();
++    `);
++  }
++
+   describe("perspective", function() {
+     before(async function() {
+       await gu.reloadDoc();
 diff --git a/test/server/lib/sendAppPage.ts b/test/server/lib/sendAppPage.ts
 index 73c827d43..782ef9044 100644
 --- a/test/server/lib/sendAppPage.ts

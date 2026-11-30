@@ -9,8 +9,8 @@ Grist Desktop فارسی توزیع می‌شود. build دسکتاپ نباید
 | --- | --- |
 | `REVISION` | commit لایه در مخزن `grist-core-fa` که این عکس از آن گرفته شده (`e6605bb`) |
 | `UPSTREAM.lock` | نسخهٔ `grist-core` که لایه روی آن ساخته شده (`6346baff`، master پس از v1.7.22) |
-| `overlay/` | ۵۶۷ فایل نهایی لایه (۴۸۵ فایل جدید + ۸۲ فایل دست‌خورده)، شامل ۵ فونت وزیرمتن و ویجت‌های Grist در `plugins/grist-widgets/` |
-| `patch/` | همان ۸۲ تغییر به‌صورت patch، به‌همراه فهرست فایل‌ها |
+| `overlay/` | ۵۶۸ فایل نهایی لایه (۴۸۵ فایل جدید + ۸۳ فایل دست‌خورده)، شامل ۵ فونت وزیرمتن و ویجت‌های Grist در `plugins/grist-widgets/` |
+| `patch/` | همان ۸۳ تغییر به‌صورت patch، به‌همراه فهرست فایل‌ها |
 | `LICENSE.txt` | مجوز `grist-core` (Apache-2.0)؛ مجوز فونت‌ها در `overlay/static/fonts/vazirmatn/LICENSE` است |
 
 `scripts/apply-persian.js` این عکس را روی submodule `core` اعمال می‌کند. ترتیب کار:
