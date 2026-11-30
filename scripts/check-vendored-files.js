@@ -11,7 +11,9 @@ const path = require("path");
 
 const root = path.join(__dirname, "..");
 const layerDir = path.join(root, "localization", "grist-core-fa");
-const overlayDir = path.join("localization", "grist-core-fa", "overlay");
+// Git always emits forward-slash paths, including on Windows. Keep the index prefix POSIX;
+// path.join would make every tracked overlay file look missing to this check on Windows.
+const overlayDir = path.posix.join("localization", "grist-core-fa", "overlay");
 
 const readLines = (file) =>
   fs.readFileSync(file, "utf8").split("\n").map(line => line.replace(/\r$/, "")).filter(Boolean);
