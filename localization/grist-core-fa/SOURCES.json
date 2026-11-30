@@ -1,0 +1,85 @@
+{
+  "repository": "https://github.com/AliMalakoo/grist-core-fa",
+  "latest": {
+    "branch": "arena/5e4dcaa4-grist-core-fa",
+    "commit": "e6605bbad90e59160f1a969e4a548ead3206dd49"
+  },
+  "preserved": {
+    "branch": "arena/6e8fef8a-grist-core-fa",
+    "commit": "0675a35630aaa611921a8afa10ae8a79b1e5ed3d",
+    "desktopTag": "v0.8.0"
+  },
+  "commonBase": "e799de03896a9e96e45672019fa0bbf2b00f25c8",
+  "sdkWidgets": [
+    {
+      "widgetId": "@grist-widgets/attachment-viewer/v0",
+      "slug": "attachment-viewer",
+      "version": "0.2.3"
+    },
+    {
+      "widgetId": "@grist-widgets/bulk-editor/v0",
+      "slug": "bulk-editor",
+      "version": "0.2.4"
+    },
+    {
+      "widgetId": "@grist-widgets/document-template/v0",
+      "slug": "document-template",
+      "version": "0.2.4"
+    },
+    {
+      "widgetId": "@grist-widgets/duplicate-finder/v0",
+      "slug": "duplicate-finder",
+      "version": "0.3.4"
+    },
+    {
+      "widgetId": "@grist-widgets/file-uploader/v0",
+      "slug": "file-uploader",
+      "version": "0.2.3"
+    },
+    {
+      "widgetId": "@grist-widgets/gantt/v0",
+      "slug": "gantt",
+      "version": "0.5.0"
+    },
+    {
+      "widgetId": "@grist-widgets/grouped-view/v0",
+      "slug": "grouped-view",
+      "version": "0.3.5"
+    },
+    {
+      "widgetId": "@grist-widgets/kanban-board/v0",
+      "slug": "kanban-board",
+      "version": "0.3.4"
+    },
+    {
+      "widgetId": "@grist-widgets/mail-merge/v0",
+      "slug": "mail-merge",
+      "version": "0.3.4"
+    },
+    {
+      "widgetId": "@grist-widgets/map/v0",
+      "slug": "map",
+      "version": "0.3.4"
+    },
+    {
+      "widgetId": "@grist-widgets/mermaid-diagram/v0",
+      "slug": "mermaid-diagram",
+      "version": "0.3.4"
+    },
+    {
+      "widgetId": "@grist-widgets/record-editor/v0",
+      "slug": "record-editor",
+      "version": "0.2.4"
+    },
+    {
+      "widgetId": "@grist-widgets/schema-viewer/v0",
+      "slug": "schema-viewer",
+      "version": "0.2.2"
+    },
+    {
+      "widgetId": "@grist-widgets/signature-pad/v0",
+      "slug": "signature-pad",
+      "version": "0.2.3"
+    }
+  ]
+}

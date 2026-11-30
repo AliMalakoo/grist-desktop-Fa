@@ -1,0 +1,760 @@
+[
+  {
+    "name": "Action button",
+    "url": "./actionbutton/index.html",
+    "widgetId": "@gristlabs/widget-actionbutton",
+    "published": true,
+    "accessLevel": "full",
+    "columns": [
+      {
+        "name": "ActionButton",
+        "title": "Action"
+      }
+    ],
+    "renderAfterReady": true,
+    "description": "Build one or more buttons that send customizable actions (e.g. \"AddRecord\") to the Grist data engine.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Advanced charts",
+    "url": "./chart/index.html",
+    "widgetId": "@gristlabs/widget-chart",
+    "published": true,
+    "accessLevel": "full",
+    "description": "Go beyond Grist charts, with support for additional chart types and layout/styling options. Powered by Plotly Studio.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Attachment viewer",
+    "url": "./attachment-viewer/v0/",
+    "widgetId": "@grist-widgets/attachment-viewer/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "The selected row's files shown large, images and PDFs in the widget; or every row's files in a gallery.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "Bulk editor",
+    "url": "./bulk-editor/v0/",
+    "widgetId": "@grist-widgets/bulk-editor/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Set one column to one value on every row the section shows, after a confirmation, in one action you can undo.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "Calendar",
+    "url": "./calendar/index.html",
+    "widgetId": "@gristlabs/widget-calendar",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": true,
+    "archive": {
+      "domains": [
+        "uicdn.toast.com",
+        "maxcdn.bootstrapcdn.com",
+        "cdn.jsdelivr.net"
+      ],
+      "entrypoints": [
+        "https://gristlabs.github.io/grist-widget/calendar/i18n/"
+      ]
+    },
+    "description": "Show records as events in a calendar view. Choose between daily, monthly, or yearly views.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Copy to clipboard",
+    "url": "./clipboard/index.html",
+    "widgetId": "@gristlabs/widget-clipboard",
+    "published": true,
+    "accessLevel": "read table",
+    "columns": [
+      "Column"
+    ],
+    "renderAfterReady": true,
+    "description": "Copy column values from records to your clipboard with a click of a button.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Custom widget builder",
+    "url": "./custom-widget-builder/index.html",
+    "widgetId": "@berhalak/custom-widget-builder",
+    "published": true,
+    "accessLevel": "none",
+    "renderAfterReady": true,
+    "description": "Build custom widgets with HTML and JavaScript, right inside Grist.",
+    "isGristLabsMaintained": false,
+    "authors": [
+      {
+        "name": "berhalak",
+        "url": "https://github.com/berhalak"
+      }
+    ]
+  },
+  {
+    "name": "Document template",
+    "url": "./document-template/v0/",
+    "widgetId": "@grist-widgets/document-template/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "One document per row (a quote, a certificate, a letter) from an HTML template with the columns as placeholders; or one for all rows. Print it, or save it as PDF.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "Drop-down Widget",
+    "url": "./drop-down/index.html",
+    "widgetId": "@gristlabs/widget-drop-down",
+    "published": true,
+    "accessLevel": "read table",
+    "columns": [
+      {
+        "name": "OptionsToSelect",
+        "title": "Options to select",
+        "type": "Any"
+      }
+    ],
+    "renderAfterReady": true,
+    "description": "Display a drop-down menu with options from a column.",
+    "authors": [
+      {
+        "name": "Antol Peshkov",
+        "url": "https://github.com/Antol"
+      }
+    ],
+    "isGristLabsMaintained": false
+  },
+  {
+    "name": "Dropbox embedder",
+    "url": "./dropbox-embed/index.html",
+    "widgetId": "@gristlabs/dropbox-embed",
+    "published": true,
+    "accessLevel": "read table",
+    "columns": [
+      {
+        "name": "DropboxLink",
+        "title": "Dropbox Link",
+        "type": "Text"
+      }
+    ],
+    "renderAfterReady": true,
+    "description": "View and access files from your Dropbox account.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Duplicate finder",
+    "url": "./duplicate-finder/v0/",
+    "widgetId": "@grist-widgets/duplicate-finder/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Find the rows that are the same on key columns, exactly or approximately, and merge them; with a data-quality report per column.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "File uploader",
+    "url": "./file-uploader/v0/",
+    "widgetId": "@grist-widgets/file-uploader/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Drop files onto the selected row's attachments, within the types and size its owner allows.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "Flashcards",
+    "url": "./flashcards/index.html",
+    "widgetId": "@gristlabs/flashcards",
+    "published": true,
+    "accessLevel": "read table",
+    "columns": [
+      {
+        "name": "Question",
+        "type": "Text",
+        "title": "Question Column"
+      },
+      {
+        "name": "Answer",
+        "type": "Text",
+        "title": "Answer Column"
+      }
+    ],
+    "renderAfterReady": true,
+    "description": "Show records as flashcards, with a question on one side and an answer on the other.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Gantt chart",
+    "url": "./gantt/v0/",
+    "widgetId": "@grist-widgets/gantt/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Tasks on a timeline, grouped and in rows; drag a bar to move it, or its ends to change its dates.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-30T00:00:00.000Z"
+  },
+  {
+    "name": "Grist video player",
+    "url": "./rendervideo/index.html",
+    "widgetId": "@gristlabs/widget-rendervideo",
+    "published": true,
+    "accessLevel": "read table",
+    "columns": [
+      {
+        "name": "Url",
+        "title": "Video URL",
+        "type": "Text"
+      }
+    ],
+    "renderAfterReady": true,
+    "description": "Embed videos from YouTube, Vimeo, Facebook Video, Google Drive and more.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Grouped view",
+    "url": "./grouped-view/v0/",
+    "widgetId": "@grist-widgets/grouped-view/v0",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": false,
+    "description": "Rows grouped by a column, with counts and totals; with a second column, a pivot table. Clicking a group filters the linked widgets.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "HTML viewer",
+    "url": "./renderhtml/index.html",
+    "widgetId": "@gristlabs/widget-renderhtml",
+    "published": true,
+    "accessLevel": "read table",
+    "columns": [
+      "Html"
+    ],
+    "renderAfterReady": true,
+    "description": "View data from a selected record as rendered HTML.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Image viewer",
+    "url": "./viewer/index.html",
+    "widgetId": "@gristlabs/widget-viewer",
+    "published": true,
+    "accessLevel": "read table",
+    "columns": [
+      {
+        "name": "ImageUrl",
+        "title": "Image URL",
+        "type": "Text"
+      }
+    ],
+    "renderAfterReady": true,
+    "description": "View images loaded from a URL.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Inspect API",
+    "url": "./inspect/api.html",
+    "widgetId": "@gristlabs/widget-inspect#api",
+    "published": true,
+    "renderAfterReady": true,
+    "description": "An interactive introduction to the Grist Custom Widget API, with live code examples.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Inspect options",
+    "url": "./inspect/onOptions.html",
+    "widgetId": "@gristlabs/widget-inspect#onOptions",
+    "published": true,
+    "renderAfterReady": true,
+    "description": "View the options sent to this custom widget, and send your own custom options, for testing.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Inspect record",
+    "url": "./inspect/onRecord.html",
+    "widgetId": "@gristlabs/widget-inspect#onRecord",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": true,
+    "description": "View the raw representation of the selected record as JSON.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Inspect table",
+    "url": "./inspect/onRecords.html",
+    "widgetId": "@gristlabs/widget-inspect#onRecords",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": true,
+    "description": "View the raw representation of all the table's records as JSON.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Invoices",
+    "url": "./invoices",
+    "widgetId": "@gristlabs/widget-invoices",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": true,
+    "description": "Generate printable invoices, with values filled in from the selected record.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Kanban board",
+    "url": "./kanban-board/v0/",
+    "widgetId": "@grist-widgets/kanban-board/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Move cards between status columns by dragging, or with the arrow keys.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "Mail merge",
+    "url": "./mail-merge/v0/",
+    "widgetId": "@grist-widgets/mail-merge/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "A personal e-mail for each row the section shows, from a subject and a body with the row's columns in them, opened in the person's own mail app, Gmail or Outlook.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "Map",
+    "url": "./map/index.html",
+    "widgetId": "@gristlabs/widget-map#map",
+    "published": true,
+    "accessLevel": "read table",
+    "columns": [
+      "Name",
+      {
+        "name": "Longitude",
+        "type": "Numeric"
+      },
+      {
+        "name": "Latitude",
+        "type": "Numeric"
+      },
+      {
+        "name": "Geocode",
+        "type": "Bool",
+        "title": "Geocode",
+        "optional": true
+      },
+      {
+        "name": "Address",
+        "type": "Text",
+        "optional": true
+      },
+      {
+        "name": "GeocodedAddress",
+        "type": "Text",
+        "title": "Geocoded Address",
+        "optional": true
+      }
+    ],
+    "renderAfterReady": true,
+    "description": "Display locations on a map using either addresses or latitude and longitude coordinates..",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Map",
+    "url": "./map/v0/",
+    "widgetId": "@grist-widgets/map/v0",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": false,
+    "description": "Rows as points by their coordinates, coloured by category and clustered; or countries coloured by a value. Clicking a point selects its row.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "Markdown",
+    "url": "./markdown",
+    "widgetId": "@gristlabs/widget-markdown",
+    "published": true,
+    "accessLevel": "full",
+    "columns": [
+      {
+        "name": "Content",
+        "type": "Text"
+      }
+    ],
+    "renderAfterReady": true,
+    "description": "View and format a record's text using Markdown syntax.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Mermaid diagram",
+    "url": "./mermaid-diagram/v0/",
+    "widgetId": "@grist-widgets/mermaid-diagram/v0",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": false,
+    "description": "A Mermaid diagram written in the selected row's cell, or a flowchart drawn from the rows' From and To columns.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "Notepad",
+    "url": "./notepad",
+    "widgetId": "@gristlabs/widget-notepad",
+    "published": true,
+    "accessLevel": "full",
+    "columns": [
+      {
+        "name": "Content",
+        "type": "Text"
+      },
+      {
+        "name": "HTML",
+        "type": "Text",
+        "optional": true
+      }
+    ],
+    "renderAfterReady": true,
+    "description": "View and format a record's text using a rich text editor.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Pivot table",
+    "url": "./pivottable/index.html",
+    "widgetId": "@gristlabs/widget-pivottable",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": true,
+    "description": "Build and modify a pivot table from a selected Grist table.",
+    "authors": [
+      {
+        "name": "jperon",
+        "url": "https://github.com/jperon"
+      }
+    ]
+  },
+  {
+    "name": "Print labels",
+    "url": "./printlabels/index.html",
+    "widgetId": "@gristlabs/widget-printlabels",
+    "published": true,
+    "accessLevel": "read table",
+    "columns": [
+      {
+        "name": "LabelText",
+        "title": "Label text",
+        "type": "Text"
+      },
+      {
+        "name": "LabelCount",
+        "title": "Label count",
+        "type": "Numeric",
+        "optional": true
+      }
+    ],
+    "renderAfterReady": true,
+    "description": "Customize and print labels directly from a selected Grist table.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "Purchase orders",
+    "url": "./purchase-orders",
+    "widgetId": "@gristlabs/widget-purchase-orders",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": true,
+    "description": "Create printable purchase orders based on data from a selected record.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": true
+  },
+  {
+    "name": "QR code",
+    "url": "./qrcode/index.html",
+    "widgetId": "@gristlabs/widget-qrcode",
+    "published": true,
+    "accessLevel": "read table",
+    "columns": [
+      "QR"
+    ],
+    "renderAfterReady": true,
+    "description": "Generate custom QR codes based on data from a selected record.",
+    "authors": [
+      {
+        "name": "jperon",
+        "url": "https://github.com/jperon"
+      }
+    ]
+  },
+  {
+    "name": "Record editor",
+    "url": "./record-editor/v0/",
+    "widgetId": "@grist-widgets/record-editor/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Edit the selected row in a form, each field typed by its column, with Save and Cancel; or add a row.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "Schema viewer",
+    "url": "./schema-viewer/v0/",
+    "widgetId": "@grist-widgets/schema-viewer/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "An entity-relationship diagram of the document: its tables, their columns and the references between them, with the schema as text for an AI.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "Signature pad",
+    "url": "./signature-pad/v0/",
+    "widgetId": "@grist-widgets/signature-pad/v0",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": false,
+    "description": "Have the selected row signed on a tablet, a phone or with a mouse; the signature is saved as an image with the signer's name and the time.",
+    "authors": [
+      {
+        "name": "grist-widget-sdk",
+        "url": "https://gristwidgets.com/widgets/"
+      }
+    ],
+    "lastUpdatedAt": "2026-11-28T00:00:00.000Z"
+  },
+  {
+    "name": "Simple table filter",
+    "url": "./varamil/simplefilter/index.html",
+    "widgetId": "@varamil/widget-simplefilter",
+    "published": true,
+    "accessLevel": "read table",
+    "renderAfterReady": true,
+    "description": "Simple table filtering to display any row that matches the search.",
+    "authors": [
+      {
+        "name": "Varamil",
+        "url": "https://github.com/Varamil"
+      }
+    ],
+    "isGristLabsMaintained": false
+  },
+  {
+    "name": "Vibe View",
+    "url": "./vibe-view/",
+    "widgetId": "@gristlabs/vibe-view",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": true,
+    "description": "Create templates for pages or catalogs from Grist data.",
+    "isGristLabsMaintained": false,
+    "authors": [
+      {
+        "name": "Dmitry Sagalovskiy",
+        "url": "https://github.com/dsagal"
+      }
+    ]
+  },
+  {
+    "name": "Whack-a-Cell",
+    "url": "./whackacell/index.html",
+    "widgetId": "@gristlabs/widget-whackacell",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": true,
+    "description": "Multiplayer reflex game! A random cell turns red — race to click it first and score points.",
+    "authors": [
+      {
+        "name": "Grist Labs",
+        "url": "https://github.com/gristlabs"
+      }
+    ],
+    "isGristLabsMaintained": false
+  }
+]
