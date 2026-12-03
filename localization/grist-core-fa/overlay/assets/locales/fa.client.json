@@ -311,6 +311,7 @@
     "Boot key": "کلید بوت"
   },
   "CalendarConfigModal": {
+    "A choice column. Each choice colors the events it is set on.": "یک ستون انتخابی. هر گزینه به رویدادهای خودش رنگ می‌دهد.",
     "Add calendar": "افزودن تقویم",
     "Create new column": "ایجاد ستون جدید",
     "Date + time": "تاریخ + زمان",
@@ -318,14 +319,22 @@
     "Dates": "تاریخ‌ها",
     "End": "پایان",
     "End (optional)": "پایان (اختیاری)",
+    "End time": "ساعت پایان",
+    "Grouping": "گروه‌بندی",
+    "Grouping (optional)": "گروه‌بندی (اختیاری)",
     "None": "هیچ",
     "Pick the columns that hold your event dates and titles, or create new ones.": "ستون‌های نگه‌دارنده تاریخ و عنوان رویداد را انتخاب کنید یا تازه بسازید.",
     "Select a column": "انتخاب یک ستون",
     "Set up calendar": "پیکربندی تقویم",
     "Start": "آغاز",
     "Start and end must be the same date type.": "آغاز و پایان باید هم‌نوع باشند.",
+    "Start time": "ساعت آغاز",
+    "This summary table has no date column. Add a formula column such as MIN($group.Date) first.": "این جدول خلاصه ستون تاریخ ندارد. نخست یک ستون فرمولی مانند MIN($group.Date) اضافه کنید.",
+    "This summary table has no text column. Events will show without labels.": "این جدول خلاصه ستون متنی ندارد. رویدادها بدون برچسب نمایش داده می‌شوند.",
     "Title": "عنوان",
-    "Title (optional)": "عنوان (اختیاری)"
+    "Title (optional)": "عنوان (اختیاری)",
+    "When in the day the event ends.": "ساعتی از روز که رویداد پایان می‌یابد.",
+    "When in the day the event starts.": "ساعتی از روز که رویداد آغاز می‌شود."
   },
   "CalendarView": {
     "Day": "روز",
@@ -338,15 +347,19 @@
     "+{{count}} more_one": "+{{count}} مورد دیگر",
     "+{{count}} more_other": "+{{count}} مورد دیگر",
     "End Date": "تاریخ پایان",
+    "End Time": "ساعت پایان",
     "Groups events by category. Each choice uses its own color and style.": "رویدادها را بر پایه دسته گروه‌بندی می‌کند. هر گزینه رنگ و سبک خودش را دارد.",
     "Is All Day": "تمام‌روزه است",
     "Start Date": "تاریخ آغاز",
+    "Start Time": "ساعت آغاز",
     "The label shown on the event.": "برچسبی که روی رویداد نمایش داده می‌شود.",
     "Title": "عنوان",
+    "Type": "نوع",
+    "When in the day the event ends. For an end date that holds no time.": "ساعتی از روز که رویداد پایان می‌یابد. برای تاریخ پایانی که ساعت ندارد.",
+    "When in the day the event starts. For a start date that holds no time.": "ساعتی از روز که رویداد آغاز می‌شود. برای تاریخ آغازی که ساعت ندارد.",
     "When the event ends. If empty, the event lasts as long as its start.": "زمان پایان رویداد. اگر خالی باشد، رویداد به‌اندازه آغازش طول می‌کشد.",
     "When the event starts.": "زمان آغاز رویداد.",
-    "Whether the event lasts all day.": "اینکه رویداد تمام‌روزه باشد یا نه.",
-    "Type": "نوع"
+    "Whether the event lasts all day.": "اینکه رویداد تمام‌روزه باشد یا نه."
   },
   "CardContextMenu": {
     "Copy anchor link": "کپی پیوند لنگر",

@@ -1,4 +1,5 @@
 import { makeT } from "app/client/lib/localization";
+import { clampPopupWhileAttached } from "app/client/lib/popupClamp";
 import { rtlSetPopupToCreateDom } from "app/client/lib/rtlPlacement";
 import { basicButton, primaryButton } from "app/client/ui2018/buttons";
 import { isLight, swatches } from "app/client/ui2018/ColorPalette";
@@ -103,7 +104,7 @@ export function colorSelect(
 
   const domCreator = (ctl: IOpenController) => {
     onOpen?.();
-    return buildColorPicker(ctl, { styleOptions, onSave, onRevert });
+    return buildColorPicker(ctl, { styleOptions, onSave, onRevert, anchor: selectBtn });
   };
   rtlSetPopupToCreateDom(selectBtn, domCreator, { ...defaultMenuOptions, placement: "bottom-end" });
 
@@ -141,7 +142,7 @@ export function colorButton(options: ColorButtonOptions): Element {
   );
 
   const domCreator = (ctl: IOpenController) =>
-    buildColorPicker(ctl, colorPickerOptions, colorPickerDomArgs);
+    buildColorPicker(ctl, { ...colorPickerOptions, anchor: iconBtn }, colorPickerDomArgs);
   rtlSetPopupToCreateDom(iconBtn, domCreator, { ...defaultMenuOptions, placement: "bottom-end" });
 
   return iconBtn;
@@ -149,6 +150,12 @@ export function colorButton(options: ColorButtonOptions): Element {
 
 interface ColorPickerOptions {
   styleOptions: StyleOptions;
+  /**
+   * The element the picker was opened from. Only used to keep the picker on screen: a palette is
+   * wider than the panel it is usually opened from, and Popper does not reliably notice that in a
+   * right-to-left interface (see app/client/lib/popupClamp.ts).
+   */
+  anchor?: HTMLElement | null;
   onSave?(): Promise<void>;
   onRevert?(): void;
   onClose?(): void;
@@ -159,7 +166,7 @@ export function buildColorPicker(
   options: ColorPickerOptions,
   ...domArgs: DomElementArg[]
 ): Element {
-  const { styleOptions, onSave, onRevert, onClose } = options;
+  const { styleOptions, onSave, onRevert, onClose, anchor } = options;
   const {
     textColor,
     fillColor,
@@ -240,6 +247,10 @@ export function buildColorPicker(
     ),
     // gives focus and binds keydown events
     (elem: any) => { setTimeout(() => elem.focus(), 0); },
+    // Keep the whole palette inside the window. Without this it can open off to one side -- in a
+    // Persian interface, far enough off that the only way to see it is to widen the panel it was
+    // opened from or to scroll the page sideways.
+    (elem: HTMLElement) => clampPopupWhileAttached(elem, { anchor }),
     onKeyDown({
       Escape: () => { revert(); },
       Enter: () => { ctl.close(); },

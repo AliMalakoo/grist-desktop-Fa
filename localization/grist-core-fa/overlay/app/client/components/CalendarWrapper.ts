@@ -40,7 +40,6 @@ export interface CalendarWidget extends Disposable {
   changeView(view: Perspective): void;
   go(method: "prev" | "next" | "today"): void;
   updateUIAfterNavigation(): void;
-  setAllDayOnly(allDayOnly: boolean): void;
   createEvents(events: EventObject[]): void;
   updateEvent(rowId: number, event: EventObject): void;
   deleteEvent(rowId: number): void;
@@ -99,9 +98,6 @@ export class CalendarWrapper extends Disposable implements CalendarWidget {
   }
 
   private _calendar: Calendar;
-  // The view the calendar is showing. Day and week are display-only: the grid there shows the
-  // records that exist and never creates one on a drag (see _gridSelectionFor).
-  private _perspective: Perspective;
 
   // The row drawn with the selection accent, if any. TUI has no idea of a selected event and
   // redrawing one would drop the accent, so every draw puts it back from here.
@@ -114,8 +110,9 @@ export class CalendarWrapper extends Disposable implements CalendarWidget {
   // Hour-label format and grid start day follow the browser locale.
   private _timeFormat: TimeFormat = getLocaleTimeFormat();
   private _weekStart: WeekStart = getLocaleWeekStart();
-  // The last all-day-only value we sent to TUI, so we only call setOptions when it really changes.
-  private _appliedAllDayOnly: boolean | null = null;
+  // Timers of the pending assertions of the opening hour (see _scrollToOpeningHour). Cleared as a
+  // list when a new view is drawn; one that has already fired is harmless to clear again.
+  private _scrollTimers: number[] = [];
 
   // How many events each day of Day/Week could not show, keyed as in CalendarRenderer's dayKey.
   // Kept because TUI redraws the headers these are written into; see _paintHiddenCounts.
@@ -130,13 +127,15 @@ export class CalendarWrapper extends Disposable implements CalendarWidget {
     perspective: Perspective,
   ) {
     super();
-    this._perspective = perspective;
     const startDayOfWeek = weekStartToIndex(this._weekStart);
     // Weekday names for the grid header, in the interface language. TUI otherwise draws
     // English "Sun..Sat" with Latin digits, even when the title above them is in Persian.
     const dayNames = getWeekdayNames();
     this._calendar = new Ctor(this._container, {
-      week: { taskView: false, startDayOfWeek, dayNames },
+      // The Day and Week views always keep their hour grid, drawn for the whole day: a reader who
+      // wants to see when something happens needs the hours, including for events that carry no
+      // time of day (they collect in the all-day strip above the grid).
+      week: { taskView: false, startDayOfWeek, dayNames, hourStart: HOUR_START, hourEnd: HOUR_END },
       month: { startDayOfWeek, dayNames },
       usageStatistics: false,   // never phone home to Google Analytics
       defaultView: perspective,
@@ -144,11 +143,10 @@ export class CalendarWrapper extends Disposable implements CalendarWidget {
       theme: this._calendarTheme(),
       useFormPopup: false,      // we never use TUI's create/edit form; see the selectDateTime handler
       useDetailPopup: false,    // we open Grist's Record Card on double-click instead
-      // Double-click an empty cell creates an event in the month view only. With useFormPopup off,
-      // TUI emits selectDateTime directly (no popup): we add the Grist row for the dragged range and
-      // open Grist's Record Card on it. Double-click an existing event also opens the Record Card.
-      // Day and week are display-only: no selection box, no creation, just the records that exist.
-      gridSelection: this._gridSelectionFor(perspective),
+      // Double-click an empty cell to create an event. With useFormPopup off, TUI emits
+      // selectDateTime directly (no popup): we add the Grist row for the dragged range and open
+      // Grist's Record Card on it. Double-click an existing event also opens the Record Card.
+      gridSelection: { enableDblClick: true, enableClick: false },
       template: this._gridTemplates(),
       calendars: [{
         id: CALENDAR_NAME,
@@ -160,7 +158,9 @@ export class CalendarWrapper extends Disposable implements CalendarWidget {
       }],
     });
     this._wireEvents();
+    this._scrollToOpeningHour();
     this.onDispose(() => {
+      this._cancelScroll();
       this._calendar.destroy();
       this._clearSelectionOverlay();
     });
@@ -206,16 +206,8 @@ export class CalendarWrapper extends Disposable implements CalendarWidget {
   public setReadOnly(isReadOnly: boolean) { this._calendar.setOptions({ isReadOnly }); }
 
   public changeView(view: Perspective) {
-    this._perspective = view;
-    // Day and week must not offer creating records from the grid: drop TUI's grid selection
-    // there entirely (no drag box, no double-click creation), restore it in the month view.
-    this._calendar.setOptions({ gridSelection: this._gridSelectionFor(view) });
     this._calendar.changeView(view);
     this.updateUIAfterNavigation();
-  }
-
-  private _gridSelectionFor(view: Perspective): Options["gridSelection"] {
-    return view === "month" ? { enableDblClick: true, enableClick: false } : false;
   }
 
   // One method rather than three, because TUI's prev/next/today take no arguments and differ only
@@ -227,6 +219,9 @@ export class CalendarWrapper extends Disposable implements CalendarWidget {
 
   public updateUIAfterNavigation() {
     this.updateTitle();
+    // A new day, week or view is drawn from scratch, and TUI leaves the hour grid scrolled to the
+    // top of it: put the reader back at the start of the working day.
+    this._scrollToOpeningHour();
     // The host draws whatever entered the new range, so the accent goes on afterwards. It has to be
     // painted again even for an event that stayed on screen: month view accents a single-day event
     // through its fill, while day and week views use its border.
@@ -234,12 +229,26 @@ export class CalendarWrapper extends Disposable implements CalendarWidget {
     this._repaintSelected();
   }
 
-  // When the mapped columns have no time-of-day, hide the Day/Week hour grid (eventView: ['allday'])
-  // so timeless rows read as a task list instead of bars above an empty 24-hour grid.
-  public setAllDayOnly(allDayOnly: boolean) {
-    if (allDayOnly === this._appliedAllDayOnly) { return; }
-    this._appliedAllDayOnly = allDayOnly;
-    this._calendar.setOptions({ week: { eventView: allDayOnly ? ["allday"] : true } });
+  /**
+   * Scrolls the Day/Week hour grid to the hour the day is expected to start at, so that opening the
+   * calendar shows the morning rather than the middle of the night.
+   *
+   * TUI leaves the grid at the top and offers no way to ask for a particular hour (`scrollToNow`
+   * centres on the current time, which is not what a reader opening last Tuesday's week wants), so
+   * the scroll container is found and positioned here. Called when a Day or Week view is drawn
+   * fresh -- on load, on a change of view and on navigation -- and deliberately not on every
+   * redraw of the events, which would fight whoever has scrolled somewhere else to look.
+   */
+  public scrollToOpeningHour() {
+    if (this._calendar.getViewName() === "month") { return; }
+    const area = this._findHourScrollArea();
+    if (!area) { return; }
+    const hours = Math.max(1, HOUR_END - HOUR_START);
+    const ratio = Math.min(1, Math.max(0, (OPENING_HOUR - HOUR_START) / hours));
+    area.scrollTop = Math.min(
+      Math.round(ratio * area.scrollHeight),
+      Math.max(0, area.scrollHeight - area.clientHeight),
+    );
   }
 
   /**
@@ -382,12 +391,6 @@ export class CalendarWrapper extends Disposable implements CalendarWidget {
     // from that popup's Save button) when a grid drag completes; it carries the dragged start/end
     // and all-day flag, which is all we need to seed the new row.
     cal.on("selectDateTime", async ({ start, end, isAllday }) => {
-      // Day and week are display-only: dragging (or double-clicking) the grid must not
-      // register a record. Only the month view creates rows from a selection.
-      if (this._perspective !== "month") {
-        cal.clearGridSelections();
-        return;
-      }
       // selectDateTime hands back plain Dates; makeGristDateTime needs a TZDate (it calls .tz()),
       // so wrap them the same way _getAdjustedDate does.
       const rowId = await this._host.onCreate(this.tzDate(start), this.tzDate(end), isAllday);
@@ -590,6 +593,48 @@ export class CalendarWrapper extends Disposable implements CalendarWidget {
     this._selectionLabels.forEach(el => el.remove());
     this._selectionLabels = [];
   }
+
+  /**
+   * Puts the hour grid at the opening hour once TUI has drawn it, and keeps it there.
+   *
+   * Two things happen after a view is drawn that this has to wait for and then outlast. TUI renders
+   * through Preact, so the grid is not in the DOM yet when changeView() or the constructor returns.
+   * And when the range holds the current time, TUI's now-indicator scrolls the grid to "now" from an
+   * effect of its own, smoothly, a little later still. So the opening hour is asserted several times
+   * over the first third of a second: each assertion is an instant scroll, which also cancels a
+   * smooth one already under way, and once the grid is where it belongs the later ones change
+   * nothing. A reader who scrolls off during that window keeps their place after it closes.
+   */
+  private _scrollToOpeningHour() {
+    this._cancelScroll();
+    for (const delay of SCROLL_ATTEMPT_DELAYS) {
+      this._scrollTimers.push(window.setTimeout(() => {
+        const area = this._findHourScrollArea();
+        if (area && area.scrollHeight > area.clientHeight) {
+          this.scrollToOpeningHour();
+        }
+      }, delay));
+    }
+  }
+
+  private _cancelScroll() {
+    this._scrollTimers.forEach(id => window.clearTimeout(id));
+    this._scrollTimers = [];
+  }
+
+  /**
+   * The element that scrolls the hour grid in the Day and Week views. TUI names it by view and
+   * version (`.toastui-calendar-panel.toastui-calendar-time` in the current one), so rather than
+   * trust one selector this takes the first candidate that actually has something to scroll, and
+   * falls back to the first candidate found.
+   */
+  private _findHourScrollArea(): HTMLElement | null {
+    const candidates = Array.from(this._container.querySelectorAll<HTMLElement>(
+      ".toastui-calendar-panel.toastui-calendar-time, .toastui-calendar-timegrid-scroll-area, " +
+      ".toastui-calendar-panel",
+    ));
+    return candidates.find(el => el.scrollHeight > el.clientHeight) ?? candidates[0] ?? null;
+  }
 }
 
 // The columns the user has to map, as shown in the creator panel.
@@ -608,11 +653,29 @@ export function getCalendarColumns(): ColumnsToMap {
       strictType: true,
     },
     {
+      name: "startTime",
+      title: t("Start Time"),
+      optional: true,
+      type: "Time",
+      description: t("When in the day the event starts. For a start date that holds no time."),
+      allowMultiple: false,
+      strictType: true,
+    },
+    {
       name: "endDate",
       title: t("End Date"),
       optional: true,
       type: "Date,DateTime",
       description: t("When the event ends. If empty, the event lasts as long as its start."),
+      allowMultiple: false,
+      strictType: true,
+    },
+    {
+      name: "endTime",
+      title: t("End Time"),
+      optional: true,
+      type: "Time",
+      description: t("When in the day the event ends. For an end date that holds no time."),
       allowMultiple: false,
       strictType: true,
     },
@@ -684,6 +747,17 @@ type TimeFormat = "12h" | "24h";
 type WeekStart = "sun" | "mon" | "sat";
 
 const HOURS_PER_DAY = 24;
+
+// The hour grid the Day and Week views draw, and the hour they open at. The grid covers the whole
+// day so that nothing is unreachable, but it is scrolled to 7:00 on opening: the top of a 24-hour
+// grid is the middle of the night, which is where no reader's day starts.
+const HOUR_START = 0;
+const HOUR_END = HOURS_PER_DAY;
+const OPENING_HOUR = 7;
+
+// When to assert the opening hour after a view is drawn: soon enough to beat TUI's own scroll to the
+// current time, and spread over the ~300ms its smooth scroll takes (see _scrollToOpeningHour).
+const SCROLL_ATTEMPT_DELAYS = [0, 60, 160, 320];
 
 // Hour labels for the axis, now-indicator, and drag-selection overlay, in 12h ("3:00 pm") or 24h
 // ("15:00") style. The argument is a TUI TZDate, which exposes getHours()/getMinutes()

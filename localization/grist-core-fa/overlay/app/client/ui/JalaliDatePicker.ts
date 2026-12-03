@@ -267,8 +267,10 @@ function cssNavBtn(iconName: IconName, label: string, onClick: () => void, doubl
 }
 
 const cssPicker = styled("div", `
-  /* Anchored to the cell editor (.cell_editor), so the calendar hangs below the cell it belongs
-   * to and is never clipped by the editor's own overflow. */
+  /* Placed by the caller: DateEditor puts the calendar on document.body and positions it against
+   * the cell being edited (attachPopupAtAnchor in app/client/lib/popupClamp.ts), which writes
+   * position, top and left inline. What is here is the fallback for a caller that simply appends
+   * the calendar to a positioned ancestor: it then hangs below it, on the reading side. */
   position: absolute;
   top: 100%;
   inset-inline-start: 0;

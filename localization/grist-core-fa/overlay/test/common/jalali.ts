@@ -229,7 +229,26 @@ describe("jalali", function() {
         { date: "YYYY/MM/DD", time: "HH:mm", joiner: " " });
       assert.deepEqual(splitDateFormat("YYYY-MM-DD HH:mm:ss"),
         { date: "YYYY-MM-DD", time: "HH:mm:ss", joiner: " " });
+      assert.deepEqual(splitDateFormat("YYYY-MM-DD, HH:mm"),
+        { date: "YYYY-MM-DD,", time: "HH:mm", joiner: " " });
+      assert.deepEqual(splitDateFormat("YYYY-MM-DDTHH:mm"),
+        { date: "YYYY-MM-DDTHH:mm".slice(0, 11), time: "HH:mm", joiner: "" });
       assert.deepEqual(splitDateFormat("YYYY-MM-DD"), { date: "YYYY-MM-DD", time: "", joiner: "" });
+    });
+
+    it("should keep the space between a Jalali date and its time", function() {
+      // A DateTime column hands the widget a moment and a format holding both halves; the reader
+      // has to see where the date ends and the clock begins.
+      const mt = moment.utc("2026-11-27T09:30:45");
+      const likeT = { year: () => mt.year(), month: () => mt.month(), date: () => mt.date(),
+        format: (f: string) => mt.format(f) };
+      const fmtT = (format: string, opts = {}) =>
+        formatJalaliMoment(likeT, format, jalaliFormatOptions(opts))!;
+      assert.equal(fmtT("YYYY-MM-DD HH:mm"), "۱۴۰۵-۰۹-۰۶ ۰۹:۳۰");
+      assert.equal(fmtT("YYYY-MM-DD HH:mm:ss", { digits: "latin" }), "1405-09-06 09:30:45");
+      assert.equal(fmtT("YYYY/MM/DD h:mm A"), "۱۴۰۵/۰۹/۰۶ ۹:۳۰ ق.ظ");
+      assert.equal(fmtT("HH:mm"), "۰۹:۳۰");
+      assert.equal(fmtT("YYYY-MM-DD"), "۱۴۰۵-۰۹-۰۶");
     });
   });
 

@@ -190,6 +190,7 @@
         "This team site is suspended. Documents can be read, but not modified.": "This team site is suspended. Documents can be read, but not modified."
     },
     "CalendarConfigModal": {
+        "A choice column. Each choice colors the events it is set on.": "A choice column. Each choice colors the events it is set on.",
         "Add calendar": "Add calendar",
         "Create new column": "Create new column",
         "Date + time": "Date + time",
@@ -197,16 +198,22 @@
         "Dates": "Dates",
         "End": "End",
         "End (optional)": "End (optional)",
+        "End time": "End time",
+        "Grouping": "Grouping",
+        "Grouping (optional)": "Grouping (optional)",
         "None": "None",
         "Pick the columns that hold your event dates and titles, or create new ones.": "Pick the columns that hold your event dates and titles, or create new ones.",
         "Select a column": "Select a column",
         "Set up calendar": "Set up calendar",
         "Start": "Start",
         "Start and end must be the same date type.": "Start and end must be the same date type.",
+        "Start time": "Start time",
         "This summary table has no date column. Add a formula column such as MIN($group.Date) first.": "This summary table has no date column. Add a formula column such as MIN($group.Date) first.",
         "This summary table has no text column. Events will show without labels.": "This summary table has no text column. Events will show without labels.",
         "Title": "Title",
-        "Title (optional)": "Title (optional)"
+        "Title (optional)": "Title (optional)",
+        "When in the day the event ends.": "When in the day the event ends.",
+        "When in the day the event starts.": "When in the day the event starts."
     },
     "CalendarView": {
         "Day": "Day",
@@ -219,12 +226,16 @@
         "+{{count}} more_one": "+{{count}} more",
         "+{{count}} more_other": "+{{count}} more",
         "End Date": "End Date",
+        "End Time": "End Time",
         "Groups events by category. Each choice uses its own color and style.": "Groups events by category. Each choice uses its own color and style.",
         "Is All Day": "Is All Day",
         "Start Date": "Start Date",
+        "Start Time": "Start Time",
         "The label shown on the event.": "The label shown on the event.",
         "Title": "Title",
         "Type": "Type",
+        "When in the day the event ends. For an end date that holds no time.": "When in the day the event ends. For an end date that holds no time.",
+        "When in the day the event starts. For a start date that holds no time.": "When in the day the event starts. For a start date that holds no time.",
         "When the event ends. If empty, the event lasts as long as its start.": "When the event ends. If empty, the event lasts as long as its start.",
         "When the event starts.": "When the event starts.",
         "Whether the event lasts all day.": "Whether the event lasts all day."

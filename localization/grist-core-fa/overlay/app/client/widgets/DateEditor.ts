@@ -1,6 +1,7 @@
 import { CommandGroup, createGroup } from "app/client/components/commands";
 import { loadScript } from "app/client/lib/loadScript";
 import { detectCurrentLang } from "app/client/lib/localization";
+import { attachPopupAtAnchor } from "app/client/lib/popupClamp";
 import { buildJalaliPicker, JalaliPickerOptions } from "app/client/ui/JalaliDatePicker";
 import { FieldOptions } from "app/client/widgets/NewBaseEditor";
 import { NTextEditor } from "app/client/widgets/NTextEditor";
@@ -18,7 +19,7 @@ import {
 } from "app/common/jalali";
 import { parseDate, TWO_DIGIT_YEAR_THRESHOLD } from "app/common/parseDate";
 
-import { dom } from "grainjs";
+import { dom, domDispose } from "grainjs";
 import moment from "moment-timezone";
 
 // These are all the locales available for the datepicker. Having a prepared list lets us find a
@@ -170,15 +171,22 @@ export class DateEditor extends NTextEditor {
     const picker = buildJalaliPicker(options);
     picker.classList.add("clipboard_allow_focus");
     this._jalaliPicker = picker;
-    // Put it next to the editor's own box: .cell_editor is the positioned ancestor, so the
-    // calendar hangs below the cell without being clipped by the editor's overflow.
-    (this.getDom() || this.cellEditorDiv).appendChild(picker);
+    // On document.body, placed against the input's own rectangle, rather than inside the editor:
+    // the editor lives in a scrollable pane (the grid, a record card), which would cut the calendar
+    // off at the pane's edge for a cell near the bottom of the page, and there is no way to shift
+    // out of a clip from the inside. Body-level placement also lets it open upwards when there is
+    // no room below, and keeps it clear of the left and right edges. This is what
+    // bootstrap-datepicker does for the Gregorian picker (its own container defaults to body).
+    document.body.appendChild(picker);
+    attachPopupAtAnchor(picker, this.textInput);
     this.onDispose(() => this._closeJalaliPicker());
   }
 
   private _closeJalaliPicker() {
     if (this._jalaliPicker) {
-      this._jalaliPicker.remove();
+      // domDispose rather than remove(): the calendar is placed by attachPopupAtAnchor, which hangs
+      // its scroll and resize listeners on the element's own disposal.
+      domDispose(this._jalaliPicker);
       this._jalaliPicker = null;
     }
   }

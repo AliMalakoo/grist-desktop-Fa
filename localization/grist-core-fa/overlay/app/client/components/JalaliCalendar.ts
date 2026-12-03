@@ -49,7 +49,6 @@ import type { EventObject, TZDate } from "@toast-ui/calendar";
 
 // The interface of this widget is Persian by design (it only mounts in Jalali mode), so its
 // strings are Persian literals; the fork does not invent i18n keys (see docs/UPSTREAM.md).
-const NO_EVENTS = "رویدادی نیست";
 const ALL_DAY = "تمام‌روز";
 const moreLabel = (count: number) => `+${toPersianDigits(String(count))} مورد دیگر`;
 
@@ -60,6 +59,11 @@ const DAYS_IN_GRID = 42;
 const HOUR_PX = 48;
 const SNAP_MIN = 15;
 const MIN_EVENT_PX = 18;
+// The hour the week/day grid opens at. The grid covers the whole day so that nothing is
+// unreachable, but it is scrolled to 7:00 on opening: the top of a 24-hour grid is the middle of
+// the night, which is where no reader's day starts. The Toast UI engine does the same (see
+// OPENING_HOUR in CalendarWrapper.ts), so the two engines open at the same place.
+const OPENING_HOUR = 7;
 
 // One day the widget can show: a local-midnight anchor for the date arithmetic, the Jalali date
 // it stands for, and whether it belongs to the displayed month (a month view always has cells
@@ -133,10 +137,13 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
   private _tzDateCtor: ToastUICalendarModule["TZDate"];
 
   private _view: Perspective;
+  // Where the week/day hour grid is scrolled to. The grid is rebuilt from scratch on every
+  // render, so the offset is remembered here; null means "open at OPENING_HOUR" (the first paint,
+  // and every time the reader navigates).
+  private _hourScrollTop: number | null = null;
   // The day the widget is anchored on (a month view shows the month containing it).
   private _anchor: Date;
   private _readOnly: boolean;
-  private _allDayOnly: boolean = false;
 
   // Drag-to-create state for the month view: the day (local-midnight ms) the drag started on
   // and the day under the pointer last. Null outside a drag.
@@ -225,14 +232,19 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     return { fromMs: first.start.getTime(), toMs: first.start.getTime() + spanDays * DAY_MS - 1 };
   }
 
-  public render() {
+  /**
+   * Redraws the calendar. `keepHourScroll` is false for the render that follows navigation (a new
+   * day, week or view): the hour grid then opens at OPENING_HOUR rather than where the grid being
+   * replaced was left.
+   */
+  public render(keepHourScroll = true) {
     this._cancelDrag();
     this._closePopover();
     this._titleDom.textContent = this._titleText();
     if (this._view === "month") {
       this._renderMonth();
     } else {
-      this._renderAgenda(this._view === "week" ? 7 : 1);
+      this._renderAgenda(this._view === "week" ? 7 : 1, keepHourScroll);
     }
     this._repaintSelected();
   }
@@ -263,19 +275,15 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
   }
 
   public updateUIAfterNavigation() {
-    this.render();
+    // A new day, week or view is drawn from scratch: put the reader back at the start of the
+    // working day rather than wherever the grid they left was scrolled to.
+    this._hourScrollTop = null;
+    this.render(false);
     // The host draws whatever entered the new range, so the accent goes on afterwards. It has to
     // be painted again even for an event that stayed on screen, because render() rebuilds the
     // DOM and would otherwise lose the selection class.
     this._host.onNavigate();
     this._repaintSelected();
-  }
-
-  public setAllDayOnly(allDayOnly: boolean) {
-    this._allDayOnly = allDayOnly;
-    // The time grid has nothing hourly to show in this mode (every event is all-day); re-render
-    // so the columns switch to the all-day strip.
-    if (this._view !== "month") { this.render(); }
   }
 
   public createEvents(events: EventObject[]) {
@@ -435,7 +443,16 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     return `44px ${days}`;
   }
 
-  private _renderAgenda(columns: 1 | 7) {
+  private _renderAgenda(columns: 1 | 7, keepHourScroll: boolean) {
+    // The hour grid is about to be rebuilt, so the offset the reader left it at is read back from
+    // the body being replaced. A body that could not scroll (its container is hidden) says nothing
+    // about where they were, and leaves the offset already intended in place.
+    const previousBody = keepHourScroll ?
+      this._root.querySelector<HTMLElement>(".jcal_tg_body") : null;
+    if (previousBody && previousBody.scrollHeight > previousBody.clientHeight) {
+      this._hourScrollTop = previousBody.scrollTop;
+    }
+
     const cells = this._cells();
     const eventsByDay = this._eventsByDay(cells);
     const template = this._gridColumns(columns);
@@ -452,18 +469,8 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     const allDay = this._renderAllDayStrip(cells, eventsByDay, template, isDay);
     wrap.appendChild(allDay);
 
-    if (this._allDayOnly) {
-      // A date-only table has nothing hourly to place; the strip above already shows everything,
-      // so the columns just say so instead of presenting 24 empty hour rows.
-      const note = dom("div.jcal_tg_allday_note", NO_EVENTS);
-      const anyAllDay = cells.some(cell => (eventsByDay.get(cell.dayStartMs) ?? []).some(e => e.isAllday));
-      if (anyAllDay) { note.textContent = ""; note.classList.add("jcal_tg_allday_note_hidden"); }
-      wrap.appendChild(note);
-      this._root.replaceChildren(wrap);
-      return;
-    }
-
-    // Scrollable body with the hour grid.
+    // Scrollable body with the hour grid. An event with no time of day lands in the all-day strip
+    // above it, and the hours below are still there to read (and to drag a new event onto).
     const body = dom("div.jcal_tg_body");
     const grid = dom("div.jcal_tg_grid");
     grid.style.gridTemplateColumns = template;
@@ -495,6 +502,14 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     body.appendChild(grid);
     wrap.appendChild(body);
     this._root.replaceChildren(wrap);
+    // Open at the start of the working day rather than at midnight, and keep the reader where they
+    // scrolled to when the grid is only redrawn (a data change or a resize rebuilds it). The body
+    // is in the DOM by now and its scroll height is known, so one assignment is enough (the Toast
+    // UI engine needs several because it renders through Preact). While the calendar is not laid
+    // out nothing can be scrolled, so the intended offset is kept for the render that follows.
+    const target = this._hourScrollTop ?? OPENING_HOUR * HOUR_PX;
+    body.scrollTop = target;
+    this._hourScrollTop = body.scrollHeight > body.clientHeight ? body.scrollTop : target;
   }
 
   private _renderAllDayStrip(
@@ -876,7 +891,7 @@ export class JalaliCalendar extends Disposable implements CalendarWidget {
     if (!dayEl || target.closest(".jcal_colhead")) { return; }
     const [gy, gm, gd] = dayEl.getAttribute("data-date")!.split("-").map(Number);
     if (!gy || !gm || !gd) { return; }
-    const isAllDay = this._view === "month" || this._allDayOnly;
+    const isAllDay = this._view === "month";
     const start = new Date(gy, gm - 1, gd, isAllDay ? 0 : 9, 0, 0, 0);
     const end = isAllDay ? new Date(gy, gm - 1, gd, 0, 0, 0, 0) : new Date(gy, gm - 1, gd, 10, 0, 0, 0);
     this._host.onCreate(this.tzDate(start), this.tzDate(end), isAllDay)
@@ -1142,15 +1157,6 @@ const cssJcalRoot = styled("div.jcal_root", `
     gap: 2px;
     min-width: 0;
     min-height: 20px;
-  }
-  & .jcal_tg_allday_note {
-    color: ${theme.lightText};
-    font-size: 11px;
-    text-align: center;
-    padding: 24px 4px;
-  }
-  & .jcal_tg_allday_note_hidden {
-    display: none;
   }
 
   /* Scrollable hour body. HOUR_PX must match JalaliCalendar's HOUR_PX (48). */

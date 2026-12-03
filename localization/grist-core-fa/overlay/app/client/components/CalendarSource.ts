@@ -38,6 +38,13 @@ export interface CalendarDates {
   startDate: Date;
   endDate: Date | null;
   isAllDay: boolean | undefined;
+  /**
+   * Time of day, in seconds since midnight, from a Time column mapped next to a Date column that
+   * cannot hold one. Null (or absent) when no such column is mapped or the row is empty; ignored
+   * for a DateTime start or end, which already carries its own time of day.
+   */
+  startTime?: number | null;
+  endTime?: number | null;
 }
 
 /**
@@ -60,14 +67,34 @@ export class EventRange {
   public readonly isAllDay: boolean;
 
   constructor(record: CalendarDates, ctx: EventContext, tzDate: MakeTZDate) {
-    const start = adjust(record.startDate, ctx.startType, ctx.docTz, tzDate);
-    let end = record.endDate ? adjust(record.endDate, ctx.endType, ctx.docTz, tzDate) : start;
+    let start = adjust(record.startDate, ctx.startType, ctx.docTz, tzDate);
+    let end = record.endDate ? adjust(record.endDate, ctx.endType, ctx.docTz, tzDate) : null;
+
+    // A Time column mapped beside a Date column supplies the time of day the Date column has no
+    // room for, and the two together are one moment. A DateTime column is left alone: it already
+    // says when in the day the event happens, and a second opinion would only contradict it.
+    const startHasTime = !isDateOnlyType(ctx.startType);
+    const endHasTime = !isDateOnlyType(ctx.endType);
+    if (!startHasTime && record.startTime != null) {
+      start = withTimeOfDay(start, record.startTime, tzDate);
+    }
+    if (end && !endHasTime && record.endTime != null) {
+      end = withTimeOfDay(end, record.endTime, tzDate);
+    }
+    // An end time with no end date is an end on the same day, which is what a reader writes when
+    // the event does not cross midnight.
+    if (!end && record.endTime != null && !endHasTime) {
+      end = withTimeOfDay(start, record.endTime, tzDate);
+    }
+    if (!end) { end = start; }
 
     // Normalize invalid ranges so the event is still visible.
     if (end.valueOf() < start.valueOf()) { end = start; }
 
     let isAllDay = record.isAllDay;
-    if (isDateOnlyType(ctx.startType) && isDateOnlyType(ctx.endType)) { isAllDay = true; }
+    // Date-only columns hold no time of day, so their events last the whole day -- unless a Time
+    // column is mapped beside them, which is exactly how a reader says when in the day it happens.
+    if (!startHasTime && !endHasTime && !ctx.hasTimeColumns) { isAllDay = true; }
     // Workaround for midnight zero-length events not showing up.
     if (!isAllDay && end.valueOf() === start.valueOf() && isZeroTime(end) && isZeroTime(start)) {
       end = tzDate(end).addHours(1);
@@ -98,6 +125,8 @@ export interface EventContext {
   endType: string;
   docTz: string;
   choiceOptions: Record<string, any>;
+  /** True when a Time column is mapped for the start or the end, so events can carry a time. */
+  hasTimeColumns?: boolean;
 }
 
 /**
@@ -188,6 +217,26 @@ export function makeGristDateTime(date: TZDate, pureType: string, docTz: string)
 
 function isZeroTime(date: CalendarDate): boolean {
   return date.getHours() === 0 && date.getMinutes() === 0 && date.getSeconds() === 0;
+}
+
+/**
+ * Returns a copy of `date` with its time of day set from `seconds` (seconds since midnight, which
+ * is what a Grist Time column stores). The copy is a TZDate, so a caller that passed a plain Date
+ * gets back something with the timezone helpers TUI needs; nothing passed in is modified.
+ */
+function withTimeOfDay(date: CalendarDate, seconds: number, tzDate: MakeTZDate): CalendarDate {
+  const secs = Math.max(0, Math.min(SECONDS_PER_DAY - 1, Math.floor(seconds)));
+  const withTime = tzDate(date);
+  withTime.setHours(Math.floor(secs / 3600), Math.floor((secs % 3600) / 60), secs % 60, 0);
+  return withTime;
+}
+
+/**
+ * The time of day of a calendar date, in seconds since midnight -- the value a Grist Time column
+ * holds. Used when writing a dragged or resized event back into a Date column plus a Time column.
+ */
+export function secondsSinceMidnight(date: CalendarDate): number {
+  return date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds();
 }
 
 function buildTextDecoration(style: Record<string, any>): string {

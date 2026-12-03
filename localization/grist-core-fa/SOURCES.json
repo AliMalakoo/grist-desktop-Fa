@@ -1,10 +1,15 @@
 {
   "repository": "https://github.com/AliMalakoo/grist-core-fa",
   "latest": {
-    "branch": "arena/5e4dcaa4-grist-core-fa",
-    "commit": "e6605bbad90e59160f1a969e4a548ead3206dd49"
+    "branch": "arena/f4d4ddb2-grist-core-fa",
+    "commit": "72dcb30b55cbcfbc5ebe6351d671532663284212"
   },
   "preserved": {
+    "branch": "arena/5e4dcaa4-grist-core-fa",
+    "commit": "e6605bbad90e59160f1a969e4a548ead3206dd49",
+    "desktopTag": "v0.9.0"
+  },
+  "preservedEarlier": {
     "branch": "arena/6e8fef8a-grist-core-fa",
     "commit": "0675a35630aaa611921a8afa10ae8a79b1e5ed3d",
     "desktopTag": "v0.8.0"

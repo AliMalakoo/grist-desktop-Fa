@@ -1,4 +1,5 @@
 app/client/components/JalaliCalendar.ts
+app/client/lib/popupClamp.ts
 app/client/lib/rtlPlacement.ts
 app/client/ui/JalaliDatePicker.ts
 app/client/ui/Rtl.css
@@ -472,6 +473,7 @@ plugins/grist-widgets/viewer/script.js
 plugins/grist-widgets/whackacell/index.html
 plugins/grist-widgets/whackacell/package.json
 plugins/grist-widgets/widgets.json
+sandbox/grist/functions/jalali.py
 sandbox/grist/functions/test_jalali_date.py
 sandbox/grist/jalali.py
 sandbox/grist/test_time_types.py
@@ -480,6 +482,7 @@ static/fonts/vazirmatn/vazirmatn-arabic-400-normal.woff2
 static/fonts/vazirmatn/vazirmatn-arabic-700-normal.woff2
 static/fonts/vazirmatn/vazirmatn-latin-400-normal.woff2
 static/fonts/vazirmatn/vazirmatn-latin-700-normal.woff2
+test/client/ui/GridViewMenusDateHelpers.ts
 test/common/jalali.ts
 test/common/persianCurrency.ts
 test/common/timeOfDay.ts

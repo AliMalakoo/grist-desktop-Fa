@@ -7,16 +7,16 @@ Grist Desktop فارسی توزیع می‌شود. build دسکتاپ نباید
 
 | مسیر | معنی |
 | --- | --- |
-| `REVISION` | commit لایه در مخزن `grist-core-fa` که این عکس از آن گرفته شده (`e6605bb`) |
+| `REVISION` | commit لایه در مخزن `grist-core-fa` که این عکس از آن گرفته شده (`72dcb30`) |
 | `UPSTREAM.lock` | نسخهٔ `grist-core` که لایه روی آن ساخته شده (`6346baff`، master پس از v1.7.22) |
-| `overlay/` | ۵۶۸ فایل نهایی لایه (۴۸۵ فایل جدید + ۸۳ فایل دست‌خورده)، شامل ۵ فونت وزیرمتن و ویجت‌های Grist در `plugins/grist-widgets/` |
-| `patch/` | همان ۸۳ تغییر به‌صورت patch، به‌همراه فهرست فایل‌ها |
+| `overlay/` | ۵۷۷ فایل نهایی لایه (۴۸۸ فایل جدید + ۸۹ فایل دست‌خورده)، شامل ۵ فونت وزیرمتن و ویجت‌های Grist در `plugins/grist-widgets/` |
+| `patch/` | همان ۸۹ تغییر به‌صورت patch، به‌همراه فهرست فایل‌ها |
 | `LICENSE.txt` | مجوز `grist-core` (Apache-2.0)؛ مجوز فونت‌ها در `overlay/static/fonts/vazirmatn/LICENSE` است |
 
 `scripts/apply-persian.js` این عکس را روی submodule `core` اعمال می‌کند. ترتیب کار:
 
 1. بررسی اینکه `core` دقیقاً روی commit ثبت‌شده در دسکتاپ است و فایل‌های مربوطه تمیزند.
-2. `git apply` روی `patch/fa-modified.patch` و کپی ۴۸۵ فایل جدید از `overlay/`
+2. `git apply` روی `patch/fa-modified.patch` و کپی ۴۸۸ فایل جدید از `overlay/`
    (از جمله فونت‌های woff2 و کاتالوگ ویجت‌ها).
 3. افزودن قلاب‌های مخصوص دسکتاپ: زبان پیش‌فرض `fa` داخل Electron و قرار دادن
    `"Vazirmatn"` در ابتدای دو پشتهٔ فونت تم.
@@ -28,12 +28,20 @@ Grist Desktop فارسی توزیع می‌شود. build دسکتاپ نباید
 
 ## منبع و ادغام شاخه‌ها
 
-`REVISION` آخرین commit بررسی‌شده یعنی `e6605bb` را ثبت می‌کند، نه یک کپی ساده از آن شاخه.
-`SOURCES.json` هر دو commit منبع (`e6605bb` و `0675a35`) و پایهٔ مشترک `e799de0` را
-ثبت کرده است. شاخهٔ امروز فاقد بسیاری از امکانات شاخهٔ دیروز است؛ آن‌ها عمداً حفظ شده‌اند.
-تمام تغییرات اجرایی امروز (ریال/تومان، NumberParse، GridView، PagePanels، Rtl.css،
-CalendarWrapper، sendAppPage و server stub) ادغام شده‌اند. فونت، Time، JalaliCalendar،
-فرمول‌های Python و قلاب‌های زیر از نسخهٔ ۰.۸.۰ باقی مانده‌اند.
+`REVISION` آخرین commit بررسی‌شده یعنی `72dcb30` را ثبت می‌کند، نه یک کپی ساده از آن شاخه.
+`SOURCES.json` هر سه commit منبع (`72dcb30`، `e6605bb` و `0675a35`) و پایهٔ مشترک `e799de0`
+را ثبت کرده است. شاخهٔ تازه از همان پایهٔ مشترک منشعب شده و تنها ۳۳ فایل دارد؛ بسیاری از
+امکانات شاخه‌های قبلی (ریال/تومان، NumberParse، GridView، PagePanels، پنل ناوبری، کاتالوگ
+ویجت‌ها، JalaliCalendar، ستون Time، ویرایشگر تاریخ تایپی، فرمول‌های Python، فونت) در آن
+نیستند و عمداً حفظ شده‌اند.
+
+هر ۳۳ فایل شاخهٔ تازه سه‌طرفه ادغام شده‌اند: ۱۰ فایل که در عکس قبلی نبودند (`popupClamp.ts`،
+`CalendarConfigModal.ts`، `GridViewMenusDateHelpers.ts`، `imports.js`، `build.sh`،
+`functions/__init__.py`، `functions/jalali.py`، `test_functions.py`،
+`test/client/ui/GridViewMenusDateHelpers.ts` و `.gitignore`)، ۱۰ فایل که با لایهٔ قبلی
+ادغام شدند (`CalendarSource`، `CalendarView`، `CalendarWrapper`، `JalaliDatePicker`،
+`ColorSelect`، `DateEditor`، `app/common/jalali.ts`، localeهای en/fa و
+`test/common/jalali.ts`) و ۱۳ فایل که نسبت به عکس قبلی تغییری نداشتند.
 
 کاتالوگ SDK تازه در همان plugin قدیمی `grist-widgets` ادغام شده تا شناسه و URL اسناد قدیمی
 نشکند. مسیرهای `<slug>/v0/` ثابت مانده‌اند و نسخه‌های immutable منبع در `SOURCES.json`
@@ -42,8 +50,11 @@ CalendarWrapper، sendAppPage و server stub) ادغام شده‌اند. فون
 تغییرات README/compose/CI مخصوص Docker به این پروژهٔ Electron منتقل نشده‌اند.
 
 آزمون‌های مخصوص ادغام: `scripts/check-persian-release.js` (بدون وابستگی)،
-`test/common/persianCurrency.ts` در overlay، آزمون origin در sendAppPage و آزمون گالری
-و سرو ویجت‌ها در `test/electron/Smoke.test.js`.
+`test/common/persianCurrency.ts` در overlay، آزمون origin در sendAppPage،
+`test/client/ui/GridViewMenusDateHelpers.ts` (پیش‌نمایش‌های منوی Date helpers در برابر
+توابع واقعی sandbox؛ برای اجرا به یک DOM نیاز دارد)، doctestهای `functions/jalali.py` در
+`sandbox/grist/test_functions.py` و آزمون گالری و سرو ویجت‌ها در
+`test/electron/Smoke.test.js`.
 
 ## تفاوت آگاهانه با مخزن لایه
 
@@ -72,6 +83,20 @@ CalendarWrapper، sendAppPage و server stub) ادغام شده‌اند. فون
 دراپ‌داون Reference بر اساس `manualSort` جدول مبدأ فقط در رابط راست‌به‌چپ اعمال می‌شود.
 در رابط انگلیسی، ترتیب الفبایی/بهترین‌تطابق بالادست می‌ماند تا آزمون‌های
 `ReferenceColumns` و `ReferenceList` دست‌نخورده بمانند.
+
+پنجمین تفاوت، در `overlay/app/client/components/JalaliCalendar.ts` است: موتور تقویم جلالی
+دسکتاپ در شاخهٔ تازهٔ لایه وجود ندارد و رابط `CalendarWidget` دیگر `setAllDayOnly` را اعلام
+نمی‌کند. این متد و حالت «فقط تمام‌روز» از آن حذف شد، شبکهٔ ساعتی ۰ تا ۲۴ همیشه رسم می‌شود،
+روی ساعت ۷ باز می‌شود و موقعیت اسکرول میان بازترسیم‌ها (تغییر داده یا اندازه) حفظ می‌شود تا
+با تقویم میلادی هم‌رفتار باشد.
+
+ششمین تفاوت، در `overlay/buildtools/build.sh` است: کپی واقعی استایل‌شیت‌های کاتکس و تقویم
+بسته‌ها را نخست در `node_modules` و سپس در `../node_modules` می‌جوید، چون build دسکتاپ از
+داخل workspace اجرا می‌شود و وابستگی‌ها در ریشهٔ مخزن hoisted هستند.
+
+هفتمین تفاوت: `test/nbrowser/CalendarView.ts` از عکس لایه حذف شده است. نسخهٔ ۰.۹.۰ این آزمون
+را با رفتار «ساخت رکورد فقط در نمای ماه» هم‌خط کرده بود، اما شاخهٔ تازه ساخت از شبکه را در
+همهٔ نماها برگردانده است؛ پس آزمون بالادستی همان چیزی است که باید اجرا شود.
 
 ## به‌روزرسانی لایه
 

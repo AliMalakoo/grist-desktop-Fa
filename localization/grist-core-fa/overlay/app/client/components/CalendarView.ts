@@ -1,7 +1,7 @@
 import BaseView from "app/client/components/BaseView";
 import {
   CalendarDates, CalendarRenderer, CalendarSource, EventContext, makeGristDateTime, ReadDates,
-  ReadRecord,
+  ReadRecord, secondsSinceMidnight,
 } from "app/client/components/CalendarSource";
 import {
   CalendarHost, CalendarWidget, CalendarWrapper, cssCalendarContainer, getCalendarColumns,
@@ -251,6 +251,9 @@ export class CalendarView extends BaseView implements CalendarHost {
       endType: end?.displayType || startType,
       docTz: this._docTimeZone(),
       choiceOptions: this._field("type")?.widgetOptions?.choiceOptions || {},
+      // A Time column beside a Date column is how an event gets a time of day without the date
+      // column having to be a DateTime; EventRange reads them together.
+      hasTimeColumns: Boolean(this._field("startTime") || this._field("endTime")),
     };
   }
 
@@ -277,19 +280,17 @@ export class CalendarView extends BaseView implements CalendarHost {
     const ctx = this._context();
     const cal = this._calendar;
     const start = this._field("startDate");
-    if (!cal || !ctx || !start) {
-      cal?.setAllDayOnly(false);
-      return;
-    }
-    // When both mapped date columns are date-only (no time-of-day), every event is all-day, so drop
-    // the empty hour grid in Day/Week and show just the event list. Same condition EventRange uses
-    // to force isAllDay on each event, so the two stay in step.
-    cal.setAllDayOnly(isDateOnlyType(ctx.startType) && isDateOnlyType(ctx.endType));
+    if (!cal || !ctx || !start) { return; }
+    // The hour grid in Day and Week stays whatever the columns hold: an event with no time of day
+    // lands in the all-day strip above it, and the hours below are still there to read (and to drag
+    // a new event onto).
 
     const end = this._field("endDate");
     const allDay = this._field("isAllDay");
     const type = this._field("type");
     const title = this._field("title");
+    const startTime = this._field("startTime");
+    const endTime = this._field("endTime");
     const readDates: ReadDates = (rowId) => {
       const startDate = numToDate(start.get(rowId));
       if (!startDate) { return null; }
@@ -297,6 +298,8 @@ export class CalendarView extends BaseView implements CalendarHost {
         startDate,
         endDate: end ? numToDate(end.get(rowId)) : null,
         isAllDay: allDay ? Boolean(allDay.get(rowId)) : undefined,
+        startTime: numToSeconds(startTime?.get(rowId)),
+        endTime: numToSeconds(endTime?.get(rowId)),
       } satisfies CalendarDates;
     };
     // A row created by a drag has no title until the user fills in the Record Card, so it gets a
@@ -329,14 +332,30 @@ export class CalendarView extends BaseView implements CalendarHost {
     const end = this._field("endDate");
     const allDay = this._field("isAllDay");
     const title = this._field("title");
+    const startTime = this._field("startTime");
+    const endTime = this._field("endTime");
     const docTz = this._docTimeZone();
     // Dates are written in the real column's type, not the display column's: a Ref start date is
     // stored as the reference, while the readers in _rebuildSource go through the visible column.
     const toGrist = (date: unknown, f: Field) => makeGristDateTime(date as TZDate, f.type, docTz);
+    // A drag or a resize moves the whole event, so the time of day it now has is written to the
+    // Time column that holds it -- but only when there is no DateTime column to hold it instead,
+    // since a DateTime column is the only authority on its own time. An end time with no end date
+    // column is written too: EventRange reads it as an end on the same day.
+    const splitTime = (date: TZDate, timeField: Field | null, dateField: Field | null) =>
+      (timeField && (!dateField || isDateOnlyType(dateField.type))) ? secondsSinceMidnight(date) : null;
 
     const fields: Record<string, CellValue> = {};
     if (start && tui.start !== undefined) { fields[start.colId] = toGrist(tui.start, start); }
     if (end && tui.end !== undefined) { fields[end.colId] = toGrist(tui.end, end); }
+    if (tui.start !== undefined) {
+      const secs = splitTime(tui.start as TZDate, startTime, start);
+      if (secs !== null && startTime) { fields[startTime.colId] = secs; }
+    }
+    if (tui.end !== undefined) {
+      const secs = splitTime(tui.end as TZDate, endTime, end);
+      if (secs !== null && endTime) { fields[endTime.colId] = secs; }
+    }
     if (allDay && tui.isAllday !== undefined) { fields[allDay.colId] = tui.isAllday as CellValue; }
     if (title && tui.title !== undefined) { fields[title.colId] = tui.title || t("New Event"); }
     if (Object.keys(fields).length === 0) { return null; }
@@ -484,6 +503,13 @@ function numToDate(value: CellValue | undefined): Date | null {
   // 0 is how Grist stores a blank Date/DateTime; treat it as missing rather than 1970-01-01.
   // Matches ChartView's dateGetter, which excludes zero for the same reason.
   return (typeof value === "number" && value && isFinite(value)) ? new Date(value * 1000) : null;
+}
+
+// The seconds since midnight that a Time column holds. As in numToDate, 0 reads as "no value": an
+// empty Time cell is 0 or null, and pinning every empty row to midnight would be worse than leaving
+// the event without a time of day.
+function numToSeconds(value: CellValue | undefined): number | null {
+  return (typeof value === "number" && value && isFinite(value)) ? value : null;
 }
 
 function asText(value: CellValue | undefined): string | null {

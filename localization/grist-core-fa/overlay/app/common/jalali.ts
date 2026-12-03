@@ -453,9 +453,14 @@ const FORMAT_TOKEN_RE = new RegExp([
 
 /**
  * Splits a moment format string at the first time token, e.g.
- *   "YYYY-MM-DD HH:mm" -> {date: "YYYY-MM-DD ", time: "HH:mm"}
+ *   "YYYY-MM-DD HH:mm" -> {date: "YYYY-MM-DD", joiner: " ", time: "HH:mm"}
  * Everything before that point is ours to format; everything from it on is handed to moment
  * unchanged, so time zones, am/pm and custom time formats keep working as before.
+ *
+ * The `joiner` is whatever stood between the two halves -- usually the space a DateTime format is
+ * written with. It is returned apart from them so that neither half carries a stray space (a widget
+ * that shows the date alone would render it) and so that whoever puts the halves back together can
+ * put the space back too.
  */
 export function splitDateFormat(format: string): { date: string, time: string, joiner: string } {
   const re = new RegExp(FORMAT_TOKEN_RE.source, "g");
@@ -465,10 +470,11 @@ export function splitDateFormat(format: string): { date: string, time: string, j
       // Trim the joiner: "YYYY/MM/DD HH:mm" is a date format plus a time format, not a date
       // format with a trailing space (which a widget would then render as one). The joiner itself
       // is still reported, for formatJalaliMoment to put back: without it the two halves render
-      // squished together.
+      // squished together. Only the end is trimmed to measure where the joiner starts, so that a
+      // format opening with a space still yields the right one.
       const date = format.slice(0, match.index);
-      const dateTrimmed = date.trim();
-      return { date: dateTrimmed, time: format.slice(match.index).trim(),
+      const dateTrimmed = date.trimEnd();
+      return { date: dateTrimmed.trim(), time: format.slice(match.index).trim(),
         joiner: date.slice(dateTrimmed.length) };
     }
   }
@@ -546,7 +552,9 @@ export function formatJalaliMoment(
   const weekday = positiveMod(jalaliWeekdayIndex(j.jy, j.jm, j.jd) + (opts.weekdayOffset || 0), 7);
   const datePart = formatJalaliDatePart(j, weekday, date, opts);
   const timePart = time ? m.format(time) : "";
-  const joined = datePart + (time ? joiner : "") + timePart;
+  // The joiner goes back between the halves: without it "YYYY-MM-DD HH:mm" would render as
+  // "1405-09-0609:30", the date running straight into the time.
+  const joined = datePart + (timePart ? joiner + timePart : "");
   return (opts.digits ?? "persian") === "persian" ? toPersianDigits(withPersianDayPeriod(joined)) : joined;
 }
 

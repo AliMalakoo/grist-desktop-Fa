@@ -99,6 +99,12 @@ jobs:
             core/_build/test/common/timeOfDay.js \
             core/_build/test/common/ValueGuesser.js \
             core/_build/test/server/lib/sendAppPage.js
+          # The Date-helpers menu test imports a client module that reads `document` while it
+          # loads, so it needs a DOM (scripts/mocha-dom.js), and it checks the menu's formulas
+          # against sandbox/grist/functions/jalali.py, which it looks for relative to the working
+          # directory -- hence this one runs from core/. No suite is skipped by running it apart.
+          (cd core && node ../node_modules/mocha/bin/mocha.js --require ../scripts/mocha-dom.js \
+            _build/test/client/ui/GridViewMenusDateHelpers.js)
 
       - name: Smoke test
         timeout-minutes: 20
@@ -169,6 +175,12 @@ jobs:
             core/_build/test/common/timeOfDay.js \
             core/_build/test/common/ValueGuesser.js \
             core/_build/test/server/lib/sendAppPage.js
+          # The Date-helpers menu test imports a client module that reads `document` while it
+          # loads, so it needs a DOM (scripts/mocha-dom.js), and it checks the menu's formulas
+          # against sandbox/grist/functions/jalali.py, which it looks for relative to the working
+          # directory -- hence this one runs from core/. No suite is skipped by running it apart.
+          (cd core && node ../node_modules/mocha/bin/mocha.js --require ../scripts/mocha-dom.js \
+            _build/test/client/ui/GridViewMenusDateHelpers.js)
 
       - name: Smoke test
         timeout-minutes: 20
