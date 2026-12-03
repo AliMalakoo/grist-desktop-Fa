@@ -1,0 +1,22 @@
+{
+  "name": "@gristlabs/vibe-view",
+  "description": "Create templates for pages or catalogs from Grist data.",
+  "homePage": "https://github.com/gristlabs/vibe-view-widget",
+  "version": "0.0.1",
+  "grist": {
+    "name": "Vibe View",
+    "url": "https://gristlabs.github.io/grist-widget/vibe-view/",
+    "widgetId": "@gristlabs/vibe-view",
+    "published": true,
+    "accessLevel": "full",
+    "renderAfterReady": true,
+    "description": "Create templates for pages or catalogs from Grist data.",
+    "isGristLabsMaintained": false,
+    "authors": [
+      {
+        "name": "Dmitry Sagalovskiy",
+        "url": "https://github.com/dsagal"
+      }
+    ]
+  }
+}

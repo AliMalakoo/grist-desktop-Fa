@@ -1,0 +1,9 @@
+name: grist-widgets
+version: 1.0.0
+description: >-
+  Custom widgets bundled with this distribution, served locally with no network
+  access: the gristlabs/grist-widget set (Grist Labs maintained, minus
+  jupyterlite) and the grist-widget-sdk catalog (except the duplicate chart-builder and record-selector).
+components:
+  widgets: widgets.json
+contributions: {}
