@@ -53,7 +53,12 @@ jobs:
         run: yarn install --network-timeout 300000 --ignore-optional
 
       - name: Check version metadata
-        run: node ./scripts/check-metainfo-version-matches.js
+        id: version
+        run: |
+          node ./scripts/check-metainfo-version-matches.js
+          if ($LASTEXITCODE -ne 0) { throw "Version metadata check failed" }
+          $version = node -p "require('./package.json').version"
+          "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Set up Grist for Windows
         run: yarn run setup
@@ -82,9 +87,10 @@ jobs:
       - name: Install, inspect, and launch the final Windows installer
         shell: pwsh
         run: |
-          $installDir = Join-Path $env:RUNNER_TEMP 'grist-desktop-fa-0.16.0-installed'
+          $version = '${{ steps.version.outputs.version }}'
+          $installDir = Join-Path $env:RUNNER_TEMP "grist-desktop-fa-$version-installed"
           if (Test-Path $installDir) { Remove-Item -Recurse -Force $installDir }
-          $installer = Join-Path $PWD 'dist/grist-desktop-0.16.0-win-x64.exe'
+          $installer = Join-Path $PWD "dist/grist-desktop-$version-win-x64.exe"
           if (!(Test-Path $installer)) { throw "Installer not found: $installer" }
           $process = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Silent installer exited with code $($process.ExitCode)" }
@@ -99,7 +105,7 @@ jobs:
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: grist-desktop-fa-0.16.0-windows-installer
-          path: dist/grist-desktop-0.16.0-win-x64.exe
+          name: grist-desktop-fa-${{ steps.version.outputs.version }}-windows-installer
+          path: dist/grist-desktop-${{ steps.version.outputs.version }}-win-x64.exe
           if-no-files-found: error
           retention-days: 14

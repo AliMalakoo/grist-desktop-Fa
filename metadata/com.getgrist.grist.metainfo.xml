@@ -66,6 +66,12 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.16.1" date="2026-12-04">
+      <description>
+        <p>Fixes Jalali date parsing and keeps the date picker open until the selected day is committed</p>
+        <p>Preserves the Persian RTL defaults and the full 850-path Grist Core v1.7.23 overlay</p>
+      </description>
+    </release>
     <release version="0.16.0" date="2026-12-04">
       <description>
         <p>Defaults the desktop interface to Persian and right-to-left, including native menus and dialogs</p>

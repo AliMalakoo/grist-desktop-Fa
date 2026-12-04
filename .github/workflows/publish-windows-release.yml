@@ -1,6 +1,6 @@
 name: Publish Windows release
 
-# Release-request audit: no new release has been requested from this branch yet.
+# Releases require an explicit request tied to a successful Windows build artifact.
 on:
   push:
     branches:
@@ -16,7 +16,7 @@ on:
       version:
         description: New Grist Desktop release version (must not already exist)
         required: true
-        default: '0.16.0'
+        default: '0.16.1'
         type: string
 
 permissions:
@@ -147,7 +147,8 @@ jobs:
           - رابط دسکتاپ به‌طور پیش‌فرض فارسی و راست‌به‌چپ است؛ انتخاب صریح زبان حساب یا کوکی حفظ می‌شود. منوها و دیالوگ‌های بومی هم فارسی‌اند.
           - سندهای تازه با زبان fa-IR ساخته می‌شوند؛ فونت Vazirmatn همراه برنامه است و به‌روزرسان خودکار انگلیسی به‌طور پیش‌فرض خاموش است.
           - شامل اصلاح‌های راست‌به‌چپ، فرمول‌ها، تاریخ/تقویم جلالی، ارز، ساعت و ویجت‌های همراه.
-          - مبتنی بر Grist Core v1.7.23؛ هر ۸۴۷ مسیر overlay و قلاب‌های دسکتاپ پیش از build، در بسته و پس از نصب راستی‌آزمایی شده‌اند.
+          - اصلاح parsing تاریخ شمسی و جلوگیری از بسته‌شدن زودهنگام انتخابگر پیش از ثبت روز انتخاب‌شده.
+          - حفظ قابلیت‌های فارسی‌سازی و تقویم جلالی با overlay کامل ۸۵۰مسیرهٔ Grist Core v1.7.23؛ فایل‌ها پیش از build، در بسته و پس از نصب راستی‌آزمایی شده‌اند.
 
           نصب‌کنندهٔ واقعی Windows x64 در این نسخه پیوست شده است.
           EOF
