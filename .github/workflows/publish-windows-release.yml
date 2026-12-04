@@ -1,0 +1,129 @@
+name: Publish Windows release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Successful Windows installer build run ID
+        required: true
+        type: string
+      version:
+        description: Grist Desktop release version (for example, 0.14.0)
+        required: true
+        default: '0.14.0'
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    name: Publish verified Windows installer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate source build and artifact
+        id: source
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+          run_json="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}")"
+          jq -e \
+            --arg repo "$GITHUB_REPOSITORY" \
+            --arg branch "$GITHUB_REF_NAME" \
+            '.conclusion == "success" and
+             .event == "push" and
+             .name == "Windows installer artifact" and
+             .head_branch == $branch and
+             .head_repository.full_name == $repo' \
+            <<< "$run_json" >/dev/null
+
+          artifact_name="grist-desktop-fa-${RELEASE_VERSION}-windows-installer"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}/artifacts" |
+            jq -e --arg name "$artifact_name" \
+              '.artifacts[] | select(.name == $name and .expired == false and .size_in_bytes > 0)' \
+              >/dev/null
+
+          source_sha="$(jq -r '.head_sha' <<< "$run_json")"
+          [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "head_sha=$source_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the build source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.source.outputs.head_sha }}
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: grist-desktop-fa-${{ inputs.version }}-windows-installer
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.source_run_id }}
+          path: dist/windows-installer
+
+      - name: Verify version and Windows executable
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          package_version="$(node -p "require('./package.json').version")"
+          test "$package_version" = "$RELEASE_VERSION"
+          installer="dist/windows-installer/grist-desktop-${RELEASE_VERSION}-win-x64.exe"
+          test -s "$installer"
+          python - "$installer" <<'PY'
+          import pathlib
+          import struct
+          import sys
+
+          installer = pathlib.Path(sys.argv[1])
+          with installer.open('rb') as stream:
+              if stream.read(2) != b'MZ':
+                  raise SystemExit('Installer is missing the Windows MZ signature')
+              stream.seek(0x3c)
+              offset = struct.unpack('<I', stream.read(4))[0]
+              stream.seek(offset)
+              if stream.read(4) != b'PE\0\0':
+                  raise SystemExit('Installer is missing the PE signature')
+          if installer.stat().st_size < 1024 * 1024:
+              raise SystemExit('Installer is unexpectedly small')
+          print(f'Validated Windows PE installer: {installer} ({installer.stat().st_size:,} bytes)')
+          PY
+          sha256sum "$installer"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          SOURCE_SHA: ${{ steps.source.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          tag="v${RELEASE_VERSION}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+
+          cat > release-notes.md <<EOF
+          ## Grist Desktop فارسی ${tag}
+
+          - به‌روزرسانی رابط فارسی و چیدمان راست‌به‌چپ.
+          - پشتیبانی از تقویم جلالی.
+          - مبتنی بر Grist Core v1.7.23.
+
+          نصب‌کنندهٔ Windows x64 در این نسخه پیوست شده است.
+          EOF
+
+          gh release create "$tag" \
+            "dist/windows-installer/grist-desktop-${RELEASE_VERSION}-win-x64.exe" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_SHA" \
+            --title "Grist Desktop فارسی ${tag}" \
+            --notes-file release-notes.md \
+            --latest
