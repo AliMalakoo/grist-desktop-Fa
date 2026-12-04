@@ -66,6 +66,13 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.15.0" date="2026-12-04">
+      <description>
+        <p>Includes the selected Persian/Jalali overlay fixes for RTL layout, date and calendar behavior, formulas, and bundled widgets</p>
+        <p>Adds Persian currency and time support</p>
+        <p>Updates core Grist version to v1.7.23</p>
+      </description>
+    </release>
     <release version="0.14.0" date="2026-12-04">
       <description>
         <p>Updates the Persian interface, right-to-left layout, and Jalali calendar support</p>

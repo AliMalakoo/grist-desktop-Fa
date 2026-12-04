@@ -4,6 +4,18 @@ on:
   push:
     branches:
       - arena/c2b6f6f6-grist-desktop-fa
+    paths:
+      - .gitattributes
+      - .github/workflows/windows-installer-artifact.yml
+      - .gitmodules
+      - core
+      - ext/package.json
+      - fa-overlay
+      - metadata/com.getgrist.grist.metainfo.xml
+      - package.json
+      - patches/**
+      - scripts/**
+      - yarn.lock
   workflow_dispatch:
 
 permissions:
@@ -17,8 +29,9 @@ jobs:
       FORCE_COLOR: 1
       GRIST_SKIP_EXT_AUTOSETUP: 1
     steps:
-      - name: Set up bash association
+      - name: Set up bash association and stable line endings
         run: |
+          git config --global core.autocrlf false
           cmd /c assoc .sh=bashscript
           cmd /c ftype bashscript="%ProgramFiles%\Git\bin\bash.exe" "%1"
 
@@ -46,18 +59,39 @@ jobs:
           RUN_OS: windows-2022
           RUN_ARCH: x64
 
+      - name: Verify all Persian overlay files before build
+        run: python ./scripts/verify-fa-overlay-output.py --core core
+
       - name: Build Grist Desktop
         run: yarn run build
 
-      - name: Package Windows installer
-        run: yarn run electron
-        env:
-          TARGET_ARCH: x64
+      - name: Verify all Persian overlay files after build
+        run: python ./scripts/verify-fa-overlay-output.py --core core
+
+      - name: Package verified Windows x64 application directory
+        run: yarn run electron:dir:win
+
+      - name: Verify all overlay runtime files in the application package
+        run: node ./scripts/verify-fa-windows-package.js dist/win-unpacked
+
+      - name: Build Windows x64 installer from the verified package
+        run: yarn run electron:prepackaged:win
+
+      - name: Install final installer and verify its packaged runtime
+        shell: pwsh
+        run: |
+          $installDir = Join-Path $env:RUNNER_TEMP 'grist-desktop-fa-0.15.0-installed'
+          if (Test-Path $installDir) { Remove-Item -Recurse -Force $installDir }
+          $installer = Join-Path $PWD 'dist/grist-desktop-0.15.0-win-x64.exe'
+          if (!(Test-Path $installer)) { throw "Installer not found: $installer" }
+          $process = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Silent installer exited with code $($process.ExitCode)" }
+          node ./scripts/verify-fa-windows-package.js $installDir
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: grist-desktop-fa-0.14.0-windows-installer
-          path: dist/grist-desktop-0.14.0-win-x64.exe
+          name: grist-desktop-fa-0.15.0-windows-installer
+          path: dist/grist-desktop-0.15.0-win-x64.exe
           if-no-files-found: error
           retention-days: 14

@@ -1,0 +1,2 @@
+# The build-time patch embeds minified widget bundles; disable text diff/check on that generated patch.
+patches/grist-core-fa-v1.7.23.patch -diff -text

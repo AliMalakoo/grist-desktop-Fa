@@ -1,19 +1,9 @@
-# Grist Core Persian overlay patch
+# Merged Persian/Jalali Grist Core overlay
 
-`grist-core-fa-v1.7.23.patch` is the build-time overlay used by Grist Desktop.
-It was generated from the Persian overlay repository at commit
-`e799de03896a9e96e45672019fa0bbf2b00f25c8` and merged onto Grist Core
-`v1.7.23` (`b6eb2f03fe4e9c04d4b17a68c041d429474a92bb`). The corresponding
-source repository is tracked as the `fa-overlay` submodule.
+`grist-core-fa-v1.7.23.patch` is the complete build-time overlay used by the Windows installer. It targets Grist Core `v1.7.23` (`b6eb2f03fe4e9c04d4b17a68c041d429474a92bb`). It combines the application overlay files from four user-selected, unmerged `grist-core-fa` branches; their exact refs and commit IDs are recorded in `grist-core-fa-v1.7.23.sources.txt`.
 
-The update used `fa-overlay/bin/update.sh v1.7.23`. Upstream had changed
-`app/client/models/DocModel.ts`; the three-way merge applied cleanly and keeps
-the newer upstream sync-model additions alongside the Persian locale hook. The
-client catalog also includes the 1,750 missing English fallback strings across
-53 groups from v1.7.23, without replacing existing Persian translations, so the
-locale has the same keys as the core catalog.
+The merge starts with `arena/6e8fef8a-grist-core-fa` and then merges `arena/5e4dcaa4-grist-core-fa`, `arena/f4d4ddb2-grist-core-fa`, and `arena/841565e7-grist-core-fa` in chronological order. Non-conflicting edits are retained; in conflicting hunks, the later branch's version takes precedence. The source overlays were based on Grist Core v1.7.22, then three-way merged onto v1.7.23. The only source files that legitimately differ from their overlay copy after that merge are `app/client/models/DocModel.ts` and `assets/locales/en.client.json`, where v1.7.23 upstream additions are preserved.
 
-The pinned patch is applied by `scripts/apply-fa-overlay.sh` during setup and
-before builds. When refreshing the overlay, update the core pin and patch as a
-pair, then adjust that script's expected commit and patch filename. Do not
-silently apply this patch to a different Grist Core revision.
+The patch covers 847 paths (including bundled widgets and their static assets). `grist-core-fa-v1.7.23.files.txt` lists every target path, and `grist-core-fa-v1.7.23.sha256` locks the expected post-apply bytes for all 847 files. `scripts/apply-fa-overlay.sh` checks the pins, applies the patch, and verifies every hash. The Windows workflow repeats that check after setup and build, inspects the packaged ASAR and unpacked widget/Python assets against the hashes, verifies compiled JS/CSS and generated Persian runtime catalogs, then silently installs the final x64 installer and repeats the runtime checks against the installed app. Repository tests and plugin build/documentation files are excluded from the installer while runtime manifests and legal notices remain. The `fa-overlay` submodule is pinned to the newest selected source snapshot, `32d99c2df8e5f30f88d3824bb529c4396494c354`.
+
+Only application files under each source branch's `overlay/` directory are copied or compiled into Grist. The upstream repository's documentation and maintenance scripts are not runtime app assets.
