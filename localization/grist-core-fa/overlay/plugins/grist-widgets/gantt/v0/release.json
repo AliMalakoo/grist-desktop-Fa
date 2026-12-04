@@ -1,0 +1,8 @@
+{
+  "slug": "gantt",
+  "version": "0.5.0",
+  "commit": "672b26afb89f121877ff5de8d9daea41ee73bf2c",
+  "released": "2026-11-30T12:13:59.417Z",
+  "changes": "- Every task is on the chart, however long the table: no more 50 tasks at a time, nor \"Show more\" buttons. Scroll the chart to reach the last rows; only the rows in view are drawn, so a table of thousands of tasks stays quick.",
+  "changelog": "CHANGELOG.md"
+}

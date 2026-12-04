@@ -66,6 +66,70 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.13.0" date="2026-12-04">
+      <description><p>Persian desktop update with calendar and currency fixes.</p></description>
+    </release>
+    <release version="0.12.0" date="2026-12-04">
+      <description>
+        <p>Prioritizes all latest fixes from grist-core-fa 32d99c2 (arena/841565e7-grist-core-fa) over conflicting earlier edits</p>
+        <p>Replaces popweasel/popper in ColorSelect with the new fixed-position AnchoredPopup so color palettes stay clear of the RTL settings panel and clamped to the viewport</p>
+        <p>Aligns DateEditor and JalaliDatePicker with 32d99c2 (.cell_editor attachment, close-before-apply with try/catch, and .jjp-picker-root orphan cleanup), restores upstream-aligned CalendarConfigModal with UTC timezone fallback, and makes day and week views display-only in both Gregorian and Jalali calendars</p>
+        <p>Keeps core Grist v1.7.22 (6346baff)</p>
+      </description>
+    </release>
+    <release version="0.11.0" date="2026-12-04">
+      <description>
+        <p>Updates the Persian layer to grist-core-fa 32d99c2, merged three-way with the 0.10.0, 0.9.0 and 0.8.0 layers so no earlier feature is lost: day and week calendar views are display-only again while month view keeps drag-to-create</p>
+        <p>Fixes the Jalali cell calendar: picking a day always closes it, the read-only flag follows the document, a calendar configuration falls back to UTC when the document timezone is unset, and the picker can no longer leave a calendar behind</p>
+        <p>Keeps core Grist v1.7.22 (6346baff)</p>
+      </description>
+    </release>
+    <release version="0.10.0" date="2026-12-03">
+      <description>
+        <p>Updates the Persian layer to grist-core-fa 72dcb30, merged with the 0.9.0 and 0.8.0 layers: calendar start/end time columns, a full 0-24 hour grid that opens at 7:00, and event creation in every calendar view</p>
+        <p>Keeps popups (color palette, Jalali cell calendar) inside the window, falls back to copied KaTeX and calendar stylesheets, and adds 19 Jalali Python formulas with fixed previews</p>
+        <p>Keeps core Grist v1.7.22 (6346baff)</p>
+      </description>
+    </release>
+    <release version="0.9.0" date="2026-11-30">
+      <description>
+        <p>Merge the latest Persian currency, RTL navigation and offline widget fixes without losing the 0.8.0 features.</p>
+      </description>
+    </release>
+    <release version="0.8.0" date="2026-11-29">
+      <description>
+        <p>Updates the Persian layer to grist-core-fa 0675a35: the Jalali date editor now understands typed dates (hyphen or slash, Persian digits, weekday names) and its hint reads as a Jalali date</p>
+        <p>Corrupt document settings no longer take down date, time or number editing; numbers open for editing with the document's own decimal separator</p>
+        <p>Removes the duplicated chart-builder and record-selector widgets from the bundled gallery</p>
+        <p>Keeps core Grist v1.7.22 (6346baff)</p>
+      </description>
+    </release>
+    <release version="0.7.0" date="2026-11-29">
+      <description>
+        <p>Updates the Persian layer to grist-core-fa d737cdf: a Time column type, Iranian toman (IRT) currency, an hourly grid with drag-to-create events in the Jalali calendar, and an xlsx export fix for Time columns</p>
+        <p>Bundles the Grist widget gallery inside the app, so custom widgets work offline</p>
+        <p>Keeps core Grist v1.7.22 (6346baff)</p>
+      </description>
+    </release>
+    <release version="0.6.0" date="2026-11-28">
+      <description>
+        <p>Updates the Persian layer to grist-core-fa 2e70966: eight RTL and Jalali fixes, including date saving, jalali parsing, reference dropdown order, card view alignment, and multi-day range creation in the calendar</p>
+        <p>Removes the record-card row button and the community edition footer banner</p>
+      </description>
+    </release>
+    <release version="0.5.0" date="2026-11-28">
+      <description>
+        <p>Updates the Persian layer to grist-core-fa be6d547: Jalali calendar view, right-to-left grid layout, Jalali literals in the Python sandbox, and bundled Vazirmatn fonts</p>
+        <p>Updates core Grist to v1.7.22 master (6346baff)</p>
+      </description>
+    </release>
+    <release version="0.4.0" date="2026-11-27">
+      <description>
+        <p>Persian edition defaults to the Persian interface and to fa-IR for new documents</p>
+        <p>Persian menus and native dialogs, bundled Vazirmatn font, Jalali calendar</p>
+        <p>Keeps the upstream Grist core v1.7.22</p>
+      </description>
+    </release>
     <release version="0.3.17" date="2026-10-29">
       <description>
         <p>Fixes an empty custom widget list</p>
