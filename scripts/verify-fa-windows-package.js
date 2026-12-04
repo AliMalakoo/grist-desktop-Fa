@@ -95,6 +95,27 @@ function assertArchiveFile(asar, archivePath, label, archivePaths) {
   }
 }
 
+function assertArchiveContains(asar, archivePath, label, archivePaths, requiredText) {
+  const data = assertArchiveFile(asar, archivePath, label, archivePaths);
+  const text = data.toString('utf8');
+  for (const expected of requiredText) {
+    if (!text.includes(expected)) {
+      fail(`${label} in app.asar does not contain ${JSON.stringify(expected)}`);
+    }
+  }
+  return text;
+}
+
+function assertRequireOrder(source, archivePath, firstModule, secondModule) {
+  const first = new RegExp(`require\\([\\"'](?:[^\\"']*\\/)?${firstModule}[\\"']\\)`);
+  const second = new RegExp(`require\\([\\"']${secondModule}[\\"']\\)`);
+  const firstIndex = source.search(first);
+  const secondIndex = source.search(second);
+  if (firstIndex < 0 || secondIndex < 0 || firstIndex >= secondIndex) {
+    fail(`${archivePath} must require ${firstModule} before ${secondModule}`);
+  }
+}
+
 const appRoot = process.argv[2] ? path.resolve(process.argv[2]) : null;
 const CORE = process.argv[3] ? path.resolve(process.argv[3]) : path.join(ROOT, 'core');
 if (!appRoot) {
@@ -193,6 +214,26 @@ for (const [relativePath] of expectedHashes) {
   fail(`unrecognized overlay runtime path: ${relativePath}`);
 }
 
+// Verify the Persian desktop defaults are not merely present in source: the actual packaged
+// Electron main process must load them, expose the renderer default, and ship the matching
+// locale-selection and typography hooks.
+const desktopMainPath = archiveFilePath('_build/ext/app/electron/main.js');
+const desktopMain = assertArchiveContains(asar, desktopMainPath, 'desktop main process', archivePaths,
+  ['earlyDefaults']);
+assertRequireOrder(desktopMain, desktopMainPath, 'earlyDefaults', 'electron');
+assertArchiveContains(asar, archiveFilePath('_build/ext/app/electron/earlyDefaults.js'), 'desktop defaults', archivePaths,
+  ['GRIST_DEFAULT_LOCALE', 'fa-IR', 'GRIST_DESKTOP_USE_UPDATE', 'accept-lang', 'lang']);
+assertArchiveContains(asar, archiveFilePath('_build/ext/app/electron/preload.js'), 'desktop preload', archivePaths,
+  ['gristDesktopDefaultLocale', 'fa']);
+assertArchiveContains(asar, archiveFilePath('_build/ext/app/electron/config.js'), 'desktop configuration', archivePaths,
+  ['GRIST_DEFAULT_LOCALE', 'fa-IR', 'GRIST_WIDGET_LIST_URL']);
+assertArchiveContains(asar, archiveFilePath('_build/app/client/lib/localization.js'), 'client locale selection', archivePaths,
+  ['gristDesktopDefaultLocale']);
+assertArchiveContains(asar, archiveFilePath('_build/app/common/themes/Base.js'), 'base theme fonts', archivePaths,
+  ['Vazirmatn']);
+assertArchiveContains(asar, archiveFilePath('_build/ext/app/electron/AppMenu.js'), 'native application menu', archivePaths,
+  ['پرونده', 'راهنما']);
+
 // Verify the actual JS/CSS bundles in app.asar are byte-identical to the build products produced
 // from the already hash-checked Core tree. This covers client TypeScript/CSS transformed by webpack.
 const coreStatic = path.join(CORE, 'static');
@@ -244,6 +285,7 @@ for (const archivePath of archivePaths) {
 console.log(
   `Verified installed Windows app at ${appRoot}: ` +
   `${directChecks} overlay runtime files match SHA-256, ` +
+  `Persian runtime defaults, locale/theme hooks, and native menus are verified, ` +
   `${compiledChecks} overlay application modules are present, ` +
   `${cssSources.length} overlay stylesheets are in the packaged CSS bundle, ` +
   `${builtBundles.length} built client bundles match byte-for-byte, ` +

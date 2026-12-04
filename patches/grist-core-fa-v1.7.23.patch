@@ -2444,7 +2444,7 @@ index 0517712..b678032 100644
   * @param {Function} itemCreateFunc A function called as `itemCreateFunc(item)` for a number of
   *    item models (which can get assigned to different items in `data`). Must return a single
 diff --git a/app/client/lib/localization.ts b/app/client/lib/localization.ts
-index 6780082..232742f 100644
+index 6780082..10b3c95 100644
 --- a/app/client/lib/localization.ts
 +++ b/app/client/lib/localization.ts
 @@ -1,4 +1,6 @@
@@ -2464,7 +2464,7 @@ index 6780082..232742f 100644
    // Initialize localization plugin
    try {
      // We don't await this promise, as it is resolved synchronously due to initImmediate: false.
-@@ -64,6 +69,33 @@ export async function setupLocale() {
+@@ -64,11 +69,38 @@ export async function setupLocale() {
    }
  }
  
@@ -2498,6 +2498,12 @@ index 6780082..232742f 100644
  export function detectCurrentLang() {
    const { userLocale, supportedLngs } = getGristConfig();
    const detected = userLocale ||
+     document.cookie.match(/grist_user_locale=([^;]+)/)?.[1] ||
+-    window.navigator.language ||
++    (window as any).gristDesktopDefaultLocale || window.navigator.language ||
+     "en";
+   const supportedList = supportedLngs ?? ["en"];
+   // If we have this language in the list (or more general version) mark it as selected.
 diff --git a/app/client/lib/popupClamp.ts b/app/client/lib/popupClamp.ts
 new file mode 100644
 index 0000000..b11d7d5
@@ -8395,6 +8401,27 @@ index 4543c09..a808323 100644
    "MM-DD-YYYY",
    "MM/DD/YYYY",
    "MM-DD-YY",
+diff --git a/app/common/themes/Base.ts b/app/common/themes/Base.ts
+index aaf0b9b..4399f80 100644
+--- a/app/common/themes/Base.ts
++++ b/app/common/themes/Base.ts
+@@ -31,14 +31,14 @@ export const Base: BaseThemeTokens = {
+    * The fonts used attempt to default to system fonts as described here:
+    *  https://css-tricks.com/snippets/css/system-font-stack/
+    */
+-  fontFamily: `-apple-system,BlinkMacSystemFont,Segoe UI,Liberation Sans,
++  fontFamily: `"Vazirmatn",-apple-system,BlinkMacSystemFont,Segoe UI,Liberation Sans,
+     Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol`,
+   /**
+    * This is more monospace and looks better for data that should often align (e.g. to have 00000
+    * take similar space to 11111). This is the main font for user data.
+    */
+   fontFamilyData:
+-    `Liberation Sans,Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol`,
++    `"Vazirmatn",Liberation Sans,Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol`,
+   fontFamilyMono:
+     `'Monaco','Menlo','Ubuntu Mono','Consolas','source-code-pro',monospace`,
+ 
 diff --git a/app/common/timeOfDay.ts b/app/common/timeOfDay.ts
 new file mode 100644
 index 0000000..79d8f0a

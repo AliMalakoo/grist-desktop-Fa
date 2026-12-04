@@ -66,6 +66,13 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.16.0" date="2026-12-04">
+      <description>
+        <p>Defaults the desktop interface to Persian and right-to-left, including native menus and dialogs</p>
+        <p>Uses fa-IR for new documents, bundles Vazirmatn, and disables the upstream auto-updater by default</p>
+        <p>Builds on the v1.7.23 Persian/Jalali overlay with verified Windows x64 packaging</p>
+      </description>
+    </release>
     <release version="0.15.0" date="2026-12-04">
       <description>
         <p>Includes the selected Persian/Jalali overlay fixes for RTL layout, date and calendar behavior, formulas, and bundled widgets</p>

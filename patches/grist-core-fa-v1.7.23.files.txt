@@ -75,6 +75,7 @@ app/common/WidgetOptions.ts
 app/common/gristTypes.ts
 app/common/jalali.ts
 app/common/parseDate.ts
+app/common/themes/Base.ts
 app/common/timeOfDay.ts
 app/plugin/GristData-ti.ts
 app/plugin/GristData.ts

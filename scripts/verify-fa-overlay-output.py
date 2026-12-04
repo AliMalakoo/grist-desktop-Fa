@@ -19,6 +19,8 @@ EXPECTED_SOURCES = [
     "AliMalakoo/grist-core-fa arena/f4d4ddb2-grist-core-fa 72dcb30b55cbcfbc5ebe6351d671532663284212",
     "AliMalakoo/grist-core-fa arena/841565e7-grist-core-fa 32d99c2df8e5f30f88d3824bb529c4396494c354",
 ]
+# Desktop-specific typography hook from arena/176071af-grist-desktop-fa, outside the Core overlay.
+DESKTOP_HOOK_PATHS = ["app/common/themes/Base.ts"]
 PATCH = ROOT / "patches/grist-core-fa-v1.7.23.patch"
 PATHS_FILE = ROOT / "patches/grist-core-fa-v1.7.23.files.txt"
 HASHES_FILE = ROOT / "patches/grist-core-fa-v1.7.23.sha256"
@@ -100,6 +102,11 @@ def check_metadata() -> tuple[list[str], dict[str, str]]:
 
     paths = read_paths(PATHS_FILE)
     source_paths = check_source_pin()
+    missing_desktop = sorted(set(DESKTOP_HOOK_PATHS) - set(paths))
+    if missing_desktop:
+        fail(f"merged patch omits approved desktop-specific Core hooks: {missing_desktop[:10]}")
+    # This is a union of four selected overlay snapshots; the pinned latest snapshot is only one
+    # subset, so earlier selected snapshots legitimately contribute additional manifest paths.
     missing_latest = sorted(set(source_paths) - set(paths))
     if missing_latest:
         fail(f"merged patch omits paths from the latest source snapshot: {missing_latest[:10]}")

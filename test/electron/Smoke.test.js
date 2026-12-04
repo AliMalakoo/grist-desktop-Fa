@@ -11,6 +11,28 @@ describe('Smoke', function () {
     await mw.driver.wait(async () => /Grist/.test(await mw.driver.getTitle()), 30_000);
   });
 
+  it('defaults the installed desktop UI to Persian and right-to-left', async function () {
+    const state = await mw.driver.wait(async () => {
+      const current = await mw.driver.executeScript(() => ({
+        desktopDefault: window.gristDesktopDefaultLocale || null,
+        lang: document.documentElement.getAttribute('lang'),
+        dir: document.documentElement.getAttribute('dir'),
+        calendar: document.documentElement.getAttribute('data-calendar'),
+        text: document.body?.innerText || '',
+      }));
+      return current.desktopDefault === 'fa' &&
+        /^fa(?:-|$)/i.test(current.lang || '') &&
+        current.dir === 'rtl' && current.calendar === 'jalali' &&
+        /[\u0600-\u06FF]/.test(current.text) ? current : false;
+    }, 30_000, 'installed app did not render Persian UI with RTL and the Jalali calendar');
+
+    assert.equal(state.desktopDefault, 'fa');
+    assert.match(state.lang, /^fa(?:-|$)/i);
+    assert.equal(state.dir, 'rtl');
+    assert.equal(state.calendar, 'jalali');
+    assert.match(state.text, /[\u0600-\u06FF]/, 'the visible app text should include Persian script');
+  });
+
   it('exposes the Grist API to anonymous sessions', async function () {
     const result = await mw.driver.executeAsyncScript(async function (cb) {
       try {
