@@ -1,0 +1,242 @@
+name: Build Persian installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Create a draft release with both tested installers
+        type: boolean
+        default: false
+  pull_request:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  FORCE_COLOR: 1
+  GRIST_SKIP_EXT_AUTOSETUP: 1
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check the tag matches the package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          node -e "const v=require('./package.json').version; if ('v'+v !== process.env.GITHUB_REF_NAME) { console.error('Tag is ' + process.env.GITHUB_REF_NAME + ' but package.json is ' + v); process.exit(1); }"
+
+      - name: Associate shell scripts with Git Bash
+        # Use PowerShell to pass %1 literally to cmd; in a .cmd script it expands away.
+        run: |
+          cmd /c assoc .sh=bashscript
+          cmd /c ftype bashscript="%ProgramFiles%\Git\bin\bash.exe" "%1"
+
+      - name: Install dependencies
+        shell: pwsh
+        env:
+          FORCE_COLOR: '0'
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'yarn-install.log'
+          cmd /c "yarn install --network-timeout 300000 --ignore-optional > `"$log`" 2>&1"
+          $status = $LASTEXITCODE
+          Get-Content $log
+          if ($status -ne 0) {
+            Write-Host "::error title=Yarn exit code::$status"
+            Get-Content $log -Tail 40 | ForEach-Object {
+              $line = $_.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Host "::error title=Yarn output::$line"
+            }
+          }
+          exit $status
+
+      - name: Prepare the Persian core and Python sandbox
+        run: yarn run setup
+        env:
+          RUN_ARCH: x64
+
+      - name: Verify the applied Persian layer
+        run: node ./scripts/apply-persian.js --check
+
+      - name: Check complete Persian release inputs
+        run: node ./scripts/check-vendored-files.js && node ./scripts/check-persian-release.js
+
+      - name: Build
+        run: yarn run build
+
+      - name: Unit tests for the Persian layer
+        shell: bash
+        run: |
+          yarn run build:tests
+          export NODE_PATH="$(node -p "['core/_build','core/_build/ext','core/_build/stubs'].map(p => require('path').resolve(p)).join(require('path').delimiter)")"
+          # moment is pinned to 2.29.4 for the whole workspace (package.json resolutions), the
+          # same version core pins, so moment-timezone no longer pulls its own 2.30.1 -- whose
+          # strict single-digit tokens reject leading zeros and would break the layer's typed-date
+          # tests. parseDate.js stays out of this list: it is an upstream suite the workflow does
+          # not need, the layer's own tests are listed here.
+          node ./node_modules/mocha/bin/mocha.js \
+            core/_build/test/common/jalali.js \
+            core/_build/test/common/ValueFormatter.js \
+            core/_build/test/common/NumberParse.js \
+            core/_build/test/common/persianCurrency.js \
+            core/_build/test/common/timeOfDay.js \
+            core/_build/test/common/ValueGuesser.js \
+            core/_build/test/server/lib/sendAppPage.js
+          # The Date-helpers menu test imports a client module that reads `document` while it
+          # loads, so it needs a DOM (scripts/mocha-dom.js), and it checks the menu's formulas
+          # against sandbox/grist/functions/jalali.py, which it looks for relative to the working
+          # directory -- hence this one runs from core/. No suite is skipped by running it apart.
+          (cd core && node ../node_modules/mocha/bin/mocha.js --require ../scripts/mocha-dom.js \
+            _build/test/client/ui/GridViewMenusDateHelpers.js)
+
+      - name: Smoke test
+        timeout-minutes: 20
+        run: yarn run test
+
+      - name: Package unsigned installer
+        run: yarn run electron --win nsis --x64
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grist-desktop-fa-windows-x64
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: yarn install --network-timeout 300000 --ignore-optional
+
+      - name: Check version consistency
+        run: node ./scripts/check-metainfo-version-matches.js
+
+      - name: Prepare the Persian core and Python sandbox
+        run: yarn run setup
+
+      - name: Verify the applied Persian layer
+        run: node ./scripts/apply-persian.js --check
+
+      - name: Check complete Persian release inputs
+        run: node ./scripts/check-vendored-files.js && node ./scripts/check-persian-release.js
+
+      - name: Build
+        run: yarn run build
+
+      - name: Unit tests for the Persian layer
+        run: |
+          yarn run build:tests
+          export NODE_PATH="$(node -p "['core/_build','core/_build/ext','core/_build/stubs'].map(p => require('path').resolve(p)).join(require('path').delimiter)")"
+          # moment is pinned to 2.29.4 for the whole workspace (package.json resolutions), the
+          # same version core pins, so moment-timezone no longer pulls its own 2.30.1 -- whose
+          # strict single-digit tokens reject leading zeros and would break the layer's typed-date
+          # tests. parseDate.js stays out of this list: it is an upstream suite the workflow does
+          # not need, the layer's own tests are listed here.
+          node ./node_modules/mocha/bin/mocha.js \
+            core/_build/test/common/jalali.js \
+            core/_build/test/common/ValueFormatter.js \
+            core/_build/test/common/NumberParse.js \
+            core/_build/test/common/persianCurrency.js \
+            core/_build/test/common/timeOfDay.js \
+            core/_build/test/common/ValueGuesser.js \
+            core/_build/test/server/lib/sendAppPage.js
+          # The Date-helpers menu test imports a client module that reads `document` while it
+          # loads, so it needs a DOM (scripts/mocha-dom.js), and it checks the menu's formulas
+          # against sandbox/grist/functions/jalali.py, which it looks for relative to the working
+          # directory -- hence this one runs from core/. No suite is skipped by running it apart.
+          (cd core && node ../node_modules/mocha/bin/mocha.js --require ../scripts/mocha-dom.js \
+            _build/test/client/ui/GridViewMenusDateHelpers.js)
+
+      - name: Smoke test
+        timeout-minutes: 20
+        run: yarn run test
+
+      - name: Package AppImage
+        run: yarn run electron --linux AppImage --x64
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grist-desktop-fa-linux-x64
+          path: dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Prepare the tested release
+    needs: [windows, linux]
+    if: github.event_name == 'workflow_dispatch' && inputs.release == true
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: grist-desktop-fa-windows-x64
+          path: release-artifacts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: grist-desktop-fa-linux-x64
+          path: release-artifacts
+
+      - name: Upload both installers and checksums to a draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "Tag does not match package.json" >&2
+            exit 1
+          fi
+          test -s "release-artifacts/grist-desktop-$version-win-x64.exe"
+          test -s "release-artifacts/grist-desktop-$version-linux-x86_64.AppImage"
+          (cd release-artifacts && sha256sum *.exe *.AppImage > SHA256SUMS)
+          node -e "const fs=require('fs'); fs.writeFileSync('release-notes.md', '# '+fs.readFileSync('CHANGELOG.fa.md','utf8').split(/\n## /)[1]);"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --draft \
+              --title "Grist Desktop فارسی $tag" --notes-file release-notes.md
+          fi
+          test "$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = "true"
+          gh release upload "$tag" release-artifacts/*.exe release-artifacts/*.AppImage \
+            release-artifacts/SHA256SUMS --clobber
