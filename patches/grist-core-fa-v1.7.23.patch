@@ -232,7 +232,7 @@ index e562927..a72f85b 100644
    if (value === null || value === undefined || value === "") { return null; }
    return typeof value === "string" ? value : String(value);
 diff --git a/app/client/components/CalendarWrapper.ts b/app/client/components/CalendarWrapper.ts
-index cf746d4..a7937b2 100644
+index cf746d4..a135727 100644
 --- a/app/client/components/CalendarWrapper.ts
 +++ b/app/client/components/CalendarWrapper.ts
 @@ -1,6 +1,6 @@
@@ -294,22 +294,18 @@ index cf746d4..a7937b2 100644
    /**
     * Loads the TUI module (imports.js keeps one copy) and builds the calendar inside `container`.
     * Returns null if the host was disposed while the module was still loading. Named `load` rather
-@@ -64,6 +99,9 @@ export class CalendarWrapper extends Disposable {
+@@ -64,7 +99,6 @@ export class CalendarWrapper extends Disposable {
    }
  
    private _calendar: Calendar;
-+  // The view the calendar is showing. Day and week are display-only: the grid there shows the
-+  // records that exist and never creates one on a drag (see _gridSelectionFor).
-+  private _perspective: Perspective;
- 
+-
    // The row drawn with the selection accent, if any. TUI has no idea of a selected event and
    // redrawing one would drop the accent, so every draw puts it back from here.
-@@ -76,8 +114,14 @@ export class CalendarWrapper extends Disposable {
-   // Hour-label format and grid start day follow the browser locale.
-   private _timeFormat: TimeFormat = getLocaleTimeFormat();
+   private _selectedId: number | null = null;
+@@ -78,6 +112,14 @@ export class CalendarWrapper extends Disposable {
    private _weekStart: WeekStart = getLocaleWeekStart();
--  // The last all-day-only value we sent to TUI, so we only call setOptions when it really changes.
--  private _appliedAllDayOnly: boolean | null = null;
+   // The last all-day-only value we sent to TUI, so we only call setOptions when it really changes.
+   private _appliedAllDayOnly: boolean | null = null;
 +  // Timers of the pending assertions of the opening hour (see _scrollToOpeningHour). Cleared as a
 +  // list when a new view is drawn; one that has already fired is harmless to clear again.
 +  private _scrollTimers: number[] = [];
@@ -321,7 +317,7 @@ index cf746d4..a7937b2 100644
  
    // How many events each day of Day/Week could not show, keyed as in CalendarRenderer's dayKey.
    // Kept because TUI redraws the headers these are written into; see _paintHiddenCounts.
-@@ -92,20 +136,30 @@ export class CalendarWrapper extends Disposable {
+@@ -92,20 +134,30 @@ export class CalendarWrapper extends Disposable {
      perspective: Perspective,
    ) {
      super();
@@ -332,11 +328,12 @@ index cf746d4..a7937b2 100644
 +    const dayNames = getWeekdayNames();
      this._calendar = new Ctor(this._container, {
 -      week: { taskView: false, startDayOfWeek },
+-      month: { startDayOfWeek },
 +      // The Day and Week views always keep their hour grid, drawn for the whole day: a reader who
 +      // wants to see when something happens needs the hours, including for events that carry no
 +      // time of day (they collect in the all-day strip above the grid).
-+      week: { taskView: false, startDayOfWeek, hourStart: HOUR_START, hourEnd: HOUR_END },
-       month: { startDayOfWeek },
++      week: { taskView: false, startDayOfWeek, hourStart: HOUR_START, hourEnd: HOUR_END, dayNames },
++      month: { startDayOfWeek, dayNames },
        usageStatistics: false,   // never phone home to Google Analytics
        defaultView: perspective,
 -      isReadOnly: this._host.isReadOnly(),
@@ -358,7 +355,7 @@ index cf746d4..a7937b2 100644
        template: this._timeTemplates(),
        calendars: [{
          id: CALENDAR_NAME,
-@@ -117,7 +171,9 @@ export class CalendarWrapper extends Disposable {
+@@ -117,7 +169,9 @@ export class CalendarWrapper extends Disposable {
        }],
      });
      this._wireEvents();
@@ -368,7 +365,7 @@ index cf746d4..a7937b2 100644
        this._calendar.destroy();
        this._clearSelectionOverlay();
      });
-@@ -160,13 +216,25 @@ export class CalendarWrapper extends Disposable {
+@@ -160,13 +214,24 @@ export class CalendarWrapper extends Disposable {
  
    public setTheme() { this._calendar.setTheme(this._calendarTheme()); }
  
@@ -379,7 +376,6 @@ index cf746d4..a7937b2 100644
 +  }
  
    public changeView(view: Perspective) {
-+    this._perspective = view;
 +    // Day and week must not offer creating records from the grid: drop TUI's grid selection
 +    // there entirely (no drag box, no double-click creation), restore it in the month view.
 +    this._calendar.setOptions({ gridSelection: this._gridSelectionFor(view) });
@@ -395,7 +391,7 @@ index cf746d4..a7937b2 100644
    // One method rather than three, because TUI's prev/next/today take no arguments and differ only
    // by name.
    public go(method: "prev" | "next" | "today") {
-@@ -176,6 +244,9 @@ export class CalendarWrapper extends Disposable {
+@@ -176,6 +241,9 @@ export class CalendarWrapper extends Disposable {
  
    public updateUIAfterNavigation() {
      this.updateTitle();
@@ -405,16 +401,10 @@ index cf746d4..a7937b2 100644
      // The host draws whatever entered the new range, so the accent goes on afterwards. It has to be
      // painted again even for an event that stayed on screen: month view accents a single-day event
      // through its fill, while day and week views use its border.
-@@ -183,12 +254,26 @@ export class CalendarWrapper extends Disposable {
-     this._repaintSelected();
+@@ -191,6 +259,28 @@ export class CalendarWrapper extends Disposable {
+     this._calendar.setOptions({ week: { eventView: allDayOnly ? ["allday"] : true } });
    }
  
--  // When the mapped columns have no time-of-day, hide the Day/Week hour grid (eventView: ['allday'])
--  // so timeless rows read as a task list instead of bars above an empty 24-hour grid.
--  public setAllDayOnly(allDayOnly: boolean) {
--    if (allDayOnly === this._appliedAllDayOnly) { return; }
--    this._appliedAllDayOnly = allDayOnly;
--    this._calendar.setOptions({ week: { eventView: allDayOnly ? ["allday"] : true } });
 +  /**
 +   * Scrolls the Day/Week hour grid to the hour the day is expected to start at, so that opening the
 +   * calendar shows the morning rather than the middle of the night.
@@ -435,10 +425,12 @@ index cf746d4..a7937b2 100644
 +      Math.round(ratio * area.scrollHeight),
 +      Math.max(0, area.scrollHeight - area.clientHeight),
 +    );
-   }
- 
++  }
++
    /**
-@@ -256,7 +341,7 @@ export class CalendarWrapper extends Disposable {
+    * Puts events on the grid. One call for a whole batch, so TUI re-renders once rather than once
+    * per event. The caller has already narrowed the list to what fits on the grid.
+@@ -256,7 +346,7 @@ export class CalendarWrapper extends Disposable {
      const current = cal.getDate().toDate();
      let title: string;
      if (view === "day") {
@@ -447,7 +439,7 @@ index cf746d4..a7937b2 100644
          weekday: "short", day: "numeric", month: "short", year: "numeric",
        });
      } else if (view === "week") {
-@@ -268,9 +353,10 @@ export class CalendarWrapper extends Disposable {
+@@ -268,9 +358,10 @@ export class CalendarWrapper extends Disposable {
          { day: "numeric" } :
          (sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
        const endFmt: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
@@ -460,7 +452,7 @@ index cf746d4..a7937b2 100644
      }
      this._titleDom.textContent = title;
    }
-@@ -301,6 +387,21 @@ export class CalendarWrapper extends Disposable {
+@@ -301,6 +392,21 @@ export class CalendarWrapper extends Disposable {
      if (this._selectedId !== null) { this._paint(this._selectedId, true); }
    }
  
@@ -482,7 +474,7 @@ index cf746d4..a7937b2 100644
    private _wireEvents() {
      const cal = this._calendar;
  
-@@ -323,13 +424,21 @@ export class CalendarWrapper extends Disposable {
+@@ -323,13 +429,21 @@ export class CalendarWrapper extends Disposable {
        this._host.onOpen(rowId);
      });
  
@@ -505,16 +497,15 @@ index cf746d4..a7937b2 100644
        // selectDateTime hands back plain Dates; makeGristDateTime needs a TZDate (it calls .tz()),
        // so wrap them the same way _getAdjustedDate does.
        const rowId = await this._host.onCreate(this.tzDate(start), this.tzDate(end), isAllday);
-@@ -422,10 +531,34 @@ export class CalendarWrapper extends Disposable {
+@@ -422,10 +536,34 @@ export class CalendarWrapper extends Disposable {
    // now-indicator default to different styles ("03 pm" vs "15:44"); format both with one helper so
    // they agree. The drag-selection label can't be templated, so it's hidden via CSS and redrawn as
    // an overlay in _syncSelectionOverlay to match.
--  private _timeTemplates(): NonNullable<Options["template"]> {
 +  // Hour labels and the day/weekday/month-cell bits of the grid, in the interface language.
 +  // TUI's defaults hard-code English weekday names and Latin digits, which shows through in a
 +  // Persian calendar next to the Persian title; the classes of the default templates are kept,
 +  // so existing CSS and the <<more>> count painting in _paintHiddenCounts keep working.
-+  private _gridTemplates(): NonNullable<Options["template"]> {
+   private _timeTemplates(): NonNullable<Options["template"]> {
      return {
        timegridDisplayPrimaryTime: ({ time }) => formatHourMinute(time, this._timeFormat),
        timegridNowIndicatorLabel: ({ time }) => formatHourMinute(time, this._timeFormat),
@@ -541,7 +532,7 @@ index cf746d4..a7937b2 100644
      };
    }
  
-@@ -508,6 +641,48 @@ export class CalendarWrapper extends Disposable {
+@@ -508,6 +646,48 @@ export class CalendarWrapper extends Disposable {
      this._selectionLabels.forEach(el => el.remove());
      this._selectionLabels = [];
    }
@@ -590,7 +581,7 @@ index cf746d4..a7937b2 100644
  }
  
  // The columns the user has to map, as shown in the creator panel.
-@@ -525,6 +700,15 @@ export function getCalendarColumns(): ColumnsToMap {
+@@ -525,6 +705,15 @@ export function getCalendarColumns(): ColumnsToMap {
        allowMultiple: false,
        strictType: true,
      },
@@ -606,7 +597,7 @@ index cf746d4..a7937b2 100644
      {
        name: "endDate",
        title: t("End Date"),
-@@ -534,6 +718,15 @@ export function getCalendarColumns(): ColumnsToMap {
+@@ -534,6 +723,15 @@ export function getCalendarColumns(): ColumnsToMap {
        allowMultiple: false,
        strictType: true,
      },
@@ -622,7 +613,7 @@ index cf746d4..a7937b2 100644
      {
        name: "isAllDay",
        title: t("Is All Day"),
-@@ -599,10 +792,21 @@ export const cssCalendarContainer = styled("div", `
+@@ -599,10 +797,21 @@ export const cssCalendarContainer = styled("div", `
  type CalendarThemeOption = NonNullable<Options["theme"]>;
  
  type TimeFormat = "12h" | "24h";
@@ -645,7 +636,7 @@ index cf746d4..a7937b2 100644
  // Hour labels for the axis, now-indicator, and drag-selection overlay, in 12h ("3:00 pm") or 24h
  // ("15:00") style. The argument is a TUI TZDate, which exposes getHours()/getMinutes()
  // like a Date (the same accessors TUI's own format tokens use), so reading local wall-clock time
-@@ -638,18 +842,53 @@ function formatSelectionLabel(text: string, format: TimeFormat): string | null {
+@@ -638,18 +847,53 @@ function formatSelectionLabel(text: string, format: TimeFormat): string | null {
    return null;
  }
  
@@ -704,7 +695,7 @@ index cf746d4..a7937b2 100644
        return weekInfo.firstDay === 1 ? "mon" : "sun";
      }
    } catch (e) {
-@@ -658,6 +897,26 @@ function getLocaleWeekStart(): WeekStart {
+@@ -658,6 +902,26 @@ function getLocaleWeekStart(): WeekStart {
    return "sun";
  }
  
@@ -6092,10 +6083,10 @@ index ace277b..d9b59a8 100644
          // Close if clicking into the background. (The default modal's behavior for this isn't
          // triggered because our content covers the whole screen.)
 diff --git a/app/client/widgets/DateEditor.ts b/app/client/widgets/DateEditor.ts
-index 49b75d2..1a10be4 100644
+index 49b75d2..0a78fdf 100644
 --- a/app/client/widgets/DateEditor.ts
 +++ b/app/client/widgets/DateEditor.ts
-@@ -1,12 +1,23 @@
+@@ -1,9 +1,21 @@
  import { CommandGroup, createGroup } from "app/client/components/commands";
  import { loadScript } from "app/client/lib/loadScript";
  import { detectCurrentLang } from "app/client/lib/localization";
@@ -6110,17 +6101,14 @@ index 49b75d2..1a10be4 100644
 +  JalaliDate,
 +  jalaliFormatOptions,
 +  jalaliWeekdayIndex,
++  peekDocSettingsLocale,
 +  shouldUseJalali,
 +  splitDateFormat,
 +} from "app/common/jalali";
  import { parseDate, TWO_DIGIT_YEAR_THRESHOLD } from "app/common/parseDate";
  
--import { dom } from "grainjs";
-+import { dom, domDispose } from "grainjs";
- import moment from "moment-timezone";
- 
- // These are all the locales available for the datepicker. Having a prepared list lets us find a
-@@ -21,13 +32,21 @@ monkeyPatchDatepicker();
+ import { dom } from "grainjs";
+@@ -21,13 +33,21 @@ monkeyPatchDatepicker();
  /**
   * DateEditor - Editor for Date type. Includes a dropdown datepicker.
   *  See reference: http://bootstrap-datepicker.readthedocs.org/en/latest/index.html
@@ -6142,7 +6130,7 @@ index 49b75d2..1a10be4 100644
  
    constructor(
      options: FieldOptions,
-@@ -37,13 +56,27 @@ export class DateEditor extends NTextEditor {
+@@ -37,13 +57,27 @@ export class DateEditor extends NTextEditor {
  
      // Update moment format string to represent a date unambiguously.
      this.safeFormat = makeFullMomentFormat(this._dateFormat || "");
@@ -6171,7 +6159,7 @@ index 49b75d2..1a10be4 100644
        this.textInput.setAttribute("placeholder", placeholder);
      }
  
-@@ -60,8 +93,12 @@ export class DateEditor extends NTextEditor {
+@@ -60,8 +94,12 @@ export class DateEditor extends NTextEditor {
          datepickerFocus: () => { this._allowKeyboardNav(true); },
        };
        const datepickerCommandGroup = this.autoDispose(createGroup(datepickerCommands, this, true));
@@ -6186,7 +6174,7 @@ index 49b75d2..1a10be4 100644
      }
    }
  
-@@ -69,6 +106,7 @@ export class DateEditor extends NTextEditor {
+@@ -69,6 +107,7 @@ export class DateEditor extends NTextEditor {
      const timestamp = parseDate(this.textInput.value, {
        dateFormat: this.safeFormat,
        timezone: this.timezone,
@@ -6194,7 +6182,7 @@ index 49b75d2..1a10be4 100644
      });
      return timestamp !== null ? timestamp : this.textInput.value;
    }
-@@ -76,22 +114,121 @@ export class DateEditor extends NTextEditor {
+@@ -76,22 +115,114 @@ export class DateEditor extends NTextEditor {
    // Moment value formatting helper.
    protected formatValue(value: CellValue, formatString: string | undefined, shouldFallBackToValue: boolean) {
      if (typeof value === "number" && formatString) {
@@ -6270,22 +6258,15 @@ index 49b75d2..1a10be4 100644
 +    const picker = buildJalaliPicker(options);
 +    picker.classList.add("clipboard_allow_focus");
 +    this._jalaliPicker = picker;
-+    // On document.body, placed against the input's own rectangle, rather than inside the editor:
-+    // the editor lives in a scrollable pane (the grid, a record card), which would cut the calendar
-+    // off at the pane's edge for a cell near the bottom of the page, and there is no way to shift
-+    // out of a clip from the inside. Body-level placement also lets it open upwards when there is
-+    // no room below, and keeps it clear of the left and right edges. This is what
-+    // bootstrap-datepicker does for the Gregorian picker (its own container defaults to body).
-+    document.body.appendChild(picker);
-+    attachPopupAtAnchor(picker, this.textInput);
++    // Put it next to the editor's own box: .cell_editor is the positioned ancestor, so the
++    // calendar hangs below the cell without being clipped by the editor's overflow.
++    (this.getDom() || this.cellEditorDiv).appendChild(picker);
 +    this.onDispose(() => this._closeJalaliPicker());
 +  }
 +
 +  private _closeJalaliPicker() {
 +    if (this._jalaliPicker) {
-+      // domDispose rather than remove(): the calendar is placed by attachPopupAtAnchor, which hangs
-+      // its scroll and resize listeners on the element's own disposal.
-+      domDispose(this._jalaliPicker);
++      this._jalaliPicker.remove();
 +      this._jalaliPicker = null;
 +    }
 +    // Defensive sweep: drop any calendar root left inside this editor's DOM (a calendar whose
