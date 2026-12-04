@@ -54,10 +54,10 @@ jobs:
         env:
           TARGET_ARCH: x64
 
-      - name: Upload installer and portable archive
+      - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: grist-desktop-fa-0.3.18-windows-installer
-          path: dist/grist-desktop-0.3.18-win-x64.exe
+          name: grist-desktop-fa-0.14.0-windows-installer
+          path: dist/grist-desktop-0.14.0-win-x64.exe
           if-no-files-found: error
           retention-days: 14
