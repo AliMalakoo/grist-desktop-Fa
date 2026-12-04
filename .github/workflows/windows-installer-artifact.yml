@@ -57,9 +57,7 @@ jobs:
       - name: Upload installer and portable archive
         uses: actions/upload-artifact@v4
         with:
-          name: grist-desktop-fa-0.3.18-windows-x64
-          path: |
-            dist/grist-desktop-0.3.18-win-x64.exe
-            dist/grist-desktop-0.3.18-win-x64.zip
+          name: grist-desktop-fa-0.3.18-windows-installer
+          path: dist/grist-desktop-0.3.18-win-x64.exe
           if-no-files-found: error
           retention-days: 14
