@@ -1,11 +1,17 @@
 name: Publish Windows release
 
 on:
+  push:
+    branches:
+      - arena/c2b6f6f6-grist-desktop-fa
+    paths:
+      - .github/workflows/publish-windows-release.yml
   workflow_dispatch:
     inputs:
       source_run_id:
         description: Successful Windows installer build run ID
         required: true
+        default: '47325284903'
         type: string
       version:
         description: Grist Desktop release version (for example, 0.14.0)
@@ -19,15 +25,17 @@ permissions:
 
 jobs:
   publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Publish Grist Desktop FA v0.14.0'
     name: Publish verified Windows installer
     runs-on: ubuntu-latest
+    env:
+      SOURCE_RUN_ID: ${{ inputs.source_run_id || '47325284903' }}
+      RELEASE_VERSION: ${{ inputs.version || '0.14.0' }}
     steps:
       - name: Validate source build and artifact
         id: source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
-          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]
@@ -62,15 +70,13 @@ jobs:
       - name: Download build artifact
         uses: actions/download-artifact@v4
         with:
-          name: grist-desktop-fa-${{ inputs.version }}-windows-installer
+          name: grist-desktop-fa-${{ env.RELEASE_VERSION }}-windows-installer
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.source_run_id }}
+          run-id: ${{ env.SOURCE_RUN_ID }}
           path: dist/windows-installer
 
       - name: Verify version and Windows executable
-        env:
-          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           package_version="$(node -p "require('./package.json').version")"
@@ -100,13 +106,16 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_VERSION: ${{ inputs.version }}
           SOURCE_SHA: ${{ steps.source.outputs.head_sha }}
         run: |
           set -euo pipefail
           tag="v${RELEASE_VERSION}"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $tag already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" >/dev/null 2>&1; then
+            echo "Tag $tag already exists; refusing to publish a mismatched release." >&2
             exit 1
           fi
 
