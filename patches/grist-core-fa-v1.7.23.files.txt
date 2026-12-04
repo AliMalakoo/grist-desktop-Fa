@@ -842,7 +842,9 @@ static/fonts/vazirmatn/vazirmatn-latin-400-normal.woff2
 static/fonts/vazirmatn/vazirmatn-latin-700-normal.woff2
 stubs/app/server/server.ts
 test/client/ui/GridViewMenusDateHelpers.ts
+test/common/DateParser.ts
 test/common/ValueGuesser.ts
 test/common/jalali.ts
 test/common/timeOfDay.ts
+test/nbrowser/DateEditor.ts
 test/server/lib/sendAppPage.ts

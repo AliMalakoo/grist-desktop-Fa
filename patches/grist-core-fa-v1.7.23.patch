@@ -6089,10 +6089,10 @@ index ace277b..d9b59a8 100644
          // Close if clicking into the background. (The default modal's behavior for this isn't
          // triggered because our content covers the whole screen.)
 diff --git a/app/client/widgets/DateEditor.ts b/app/client/widgets/DateEditor.ts
-index 49b75d2..0a78fdf 100644
+index 49b75d2..72101f0 100644
 --- a/app/client/widgets/DateEditor.ts
 +++ b/app/client/widgets/DateEditor.ts
-@@ -1,9 +1,21 @@
+@@ -1,9 +1,22 @@
  import { CommandGroup, createGroup } from "app/client/components/commands";
  import { loadScript } from "app/client/lib/loadScript";
  import { detectCurrentLang } from "app/client/lib/localization";
@@ -6110,11 +6110,12 @@ index 49b75d2..0a78fdf 100644
 +  peekDocSettingsLocale,
 +  shouldUseJalali,
 +  splitDateFormat,
++  toPersianDigits,
 +} from "app/common/jalali";
  import { parseDate, TWO_DIGIT_YEAR_THRESHOLD } from "app/common/parseDate";
  
  import { dom } from "grainjs";
-@@ -21,13 +33,21 @@ monkeyPatchDatepicker();
+@@ -21,13 +34,21 @@ monkeyPatchDatepicker();
  /**
   * DateEditor - Editor for Date type. Includes a dropdown datepicker.
   *  See reference: http://bootstrap-datepicker.readthedocs.org/en/latest/index.html
@@ -6136,7 +6137,7 @@ index 49b75d2..0a78fdf 100644
  
    constructor(
      options: FieldOptions,
-@@ -37,13 +57,27 @@ export class DateEditor extends NTextEditor {
+@@ -37,13 +58,27 @@ export class DateEditor extends NTextEditor {
  
      // Update moment format string to represent a date unambiguously.
      this.safeFormat = makeFullMomentFormat(this._dateFormat || "");
@@ -6165,7 +6166,7 @@ index 49b75d2..0a78fdf 100644
        this.textInput.setAttribute("placeholder", placeholder);
      }
  
-@@ -60,8 +94,12 @@ export class DateEditor extends NTextEditor {
+@@ -60,8 +95,12 @@ export class DateEditor extends NTextEditor {
          datepickerFocus: () => { this._allowKeyboardNav(true); },
        };
        const datepickerCommandGroup = this.autoDispose(createGroup(datepickerCommands, this, true));
@@ -6180,7 +6181,7 @@ index 49b75d2..0a78fdf 100644
      }
    }
  
-@@ -69,6 +107,7 @@ export class DateEditor extends NTextEditor {
+@@ -69,6 +108,7 @@ export class DateEditor extends NTextEditor {
      const timestamp = parseDate(this.textInput.value, {
        dateFormat: this.safeFormat,
        timezone: this.timezone,
@@ -6188,7 +6189,7 @@ index 49b75d2..0a78fdf 100644
      });
      return timestamp !== null ? timestamp : this.textInput.value;
    }
-@@ -76,22 +115,114 @@ export class DateEditor extends NTextEditor {
+@@ -76,22 +116,121 @@ export class DateEditor extends NTextEditor {
    // Moment value formatting helper.
    protected formatValue(value: CellValue, formatString: string | undefined, shouldFallBackToValue: boolean) {
      if (typeof value === "number" && formatString) {
@@ -6262,7 +6263,10 @@ index 49b75d2..0a78fdf 100644
 +      },
 +    };
 +    const picker = buildJalaliPicker(options);
-+    picker.classList.add("clipboard_allow_focus");
++    // The days, month controls, and year controls are buttons. Allow focus on all descendants;
++    // clipboard_allow_focus only covers the root itself, so focus on a day button made the grid
++    // clipboard reclaim focus and dispose the editor before its click delivered the picked date.
++    picker.classList.add("clipboard_group_focus");
 +    this._jalaliPicker = picker;
 +    // Put it next to the editor's own box: .cell_editor is the positioned ancestor, so the
 +    // calendar hangs below the cell without being clipped by the editor's overflow.
@@ -6287,7 +6291,11 @@ index 49b75d2..0a78fdf 100644
 +  private _formatJalali(j: JalaliDate): string {
 +    const weekday = jalaliWeekdayIndex(j.jy, j.jm, j.jd);
 +    const { date } = splitDateFormat(this.safeFormat);
-+    return formatJalaliDatePart(j, weekday, date, jalaliFormatOptions());
++    const options = jalaliFormatOptions();
++    const formatted = formatJalaliDatePart(j, weekday, date, options);
++    // formatJalaliDatePart substitutes tokens but deliberately leaves digit shaping to its caller;
++    // the picker must write the same Persian digits that the grid formatter displays.
++    return options.digits === "persian" ? toPersianDigits(formatted) : formatted;
 +  }
 +
 +  /** The date currently in the input, in the Jalali calendar, or null if it doesn't read as one. */
@@ -6390,10 +6398,29 @@ index fc7ed42..059f43f 100644
    return dom("div",
      this.buildDateConfigDom(),
 diff --git a/app/client/widgets/DateTimeEditor.ts b/app/client/widgets/DateTimeEditor.ts
-index d83abe2..d8466f0 100644
+index d83abe2..c9ba90d 100644
 --- a/app/client/widgets/DateTimeEditor.ts
 +++ b/app/client/widgets/DateTimeEditor.ts
-@@ -95,6 +95,7 @@ export class DateTimeEditor extends DateEditor {
+@@ -87,6 +87,18 @@ export class DateTimeEditor extends DateEditor {
+     }
+   }
+ 
++  /**
++   * Keep the saved editor state in DateTimeEditor's {date, time} shape when the date input changes
++   * (including a date selected in the Jalali picker). NTextEditor would otherwise replace it with
++   * the date string alone, which cannot be restored if the editor is rebuilt mid-edit.
++   */
++  protected onInput() {
++    if (this.options.readonly || !this._timeInput) {
++      return super.onInput();
++    }
++    this._onChange();
++  }
++
+   public getCellValue() {
+     const date = this._dateInput.value;
+     const time = this._timeInput.value;
+@@ -95,6 +107,7 @@ export class DateTimeEditor extends DateEditor {
        time: time,
        timeFormat: this._timeFormat,
        timezone: this.timezone,
@@ -8255,7 +8282,7 @@ index 0000000..c121c3c
 +  return { jy, jm, jd: Math.min(j.jd, jalaliMonthLength(jy, jm)) };
 +}
 diff --git a/app/common/parseDate.ts b/app/common/parseDate.ts
-index 4543c09..a808323 100644
+index 4543c09..40b9301 100644
 --- a/app/common/parseDate.ts
 +++ b/app/common/parseDate.ts
 @@ -1,4 +1,5 @@
@@ -8264,9 +8291,15 @@ index 4543c09..a808323 100644
  
  import guessFormat from "@gristlabs/moment-guess/dist/bundle.js";
  import escapeRegExp from "lodash/escapeRegExp";
-@@ -65,6 +66,20 @@ const UNAMBIGUOUS_FORMATS = [
+@@ -64,7 +65,26 @@ const UNAMBIGUOUS_FORMATS = [
+   ...PARSER_FORMATS.filter(f => f.includes("MMM")),
  ];
  
++// These format lists are static. Precompute their numeric-width alternatives instead of rebuilding
++// them on every cell edit or paste parse.
++const PARSER_FORMATS_WITH_NUMERIC_WIDTHS = _withNumericDateTokenWidths(PARSER_FORMATS);
++const UNAMBIGUOUS_FORMATS_WITH_NUMERIC_WIDTHS = _withNumericDateTokenWidths(UNAMBIGUOUS_FORMATS);
++
  const TIME_REGEX = /(?:^|\s|T)(?:(\d\d?)(?::(\d\d?)(?::(\d\d?))?)?|(\d\d?)(\d\d))\s*([ap]m?)?$/i;
 +
 +// Persian/Arabic-Indic/fullwidth digits and bidi marks come along for free with Persian text;
@@ -8285,7 +8318,7 @@ index 4543c09..a808323 100644
  // [^a-zA-Z] because no letters are allowed directly before the abbreviation
  const UTC_REGEX = /[^a-zA-Z](UTC?|GMT|Z)$/i;
  const NUMERIC_TZ_REGEX = /([+-]\d\d?)(?::?(\d\d))?$/i;
-@@ -89,6 +104,19 @@ interface ParseOptions {
+@@ -89,6 +109,19 @@ interface ParseOptions {
    dateFormat?: string;
    timeFormat?: string;
    timezone?: string;
@@ -8305,7 +8338,7 @@ index 4543c09..a808323 100644
  }
  
  /**
-@@ -108,6 +136,7 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
+@@ -108,6 +141,7 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
    if (!date) {
      return null;
    }
@@ -8313,11 +8346,12 @@ index 4543c09..a808323 100644
  
    // If this looks like a timestamp (string with 9 or more digits), just return it.
    const timestamp = parseTimeStamp(date);
-@@ -115,7 +144,13 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
+@@ -115,8 +149,14 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
      return timestamp;
    }
  
 -  const dateFormat = options.dateFormat || "YYYY-MM-DD";
+-  const dateFormats = [..._buildVariations(dateFormat, date), ...PARSER_FORMATS];
 +  let dateFormat = options.dateFormat || "YYYY-MM-DD";
 +  const jalaliDate = fromJalali(date, dateFormat, options.jalali);
 +  if (jalaliDate !== null) {
@@ -8325,10 +8359,11 @@ index 4543c09..a808323 100644
 +    date = jalaliDate;
 +    dateFormat = "YYYY-MM-DD";
 +  }
-   const dateFormats = [..._buildVariations(dateFormat, date), ...PARSER_FORMATS];
++  const dateFormats = [..._buildVariations(dateFormat, date), ...PARSER_FORMATS_WITH_NUMERIC_WIDTHS];
    const cleanDate = date.replace(SEPARATORS, " ");
    let datetime = cleanDate.trim();
-@@ -152,18 +187,24 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
+   let timeformat = "";
+@@ -152,18 +192,24 @@ export function parseDate(date: string, options: ParseOptions = {}): number | nu
   */
  export function parseDateStrict(
    date: string, dateFormat: string | null, results?: Set<number>, timezone: string = "UTC",
@@ -8351,12 +8386,12 @@ index 4543c09..a808323 100644
 +  const jalaliDate = fromJalali(date, dateFormat || undefined, jalali);
 +  const input = (jalaliDate === null) ? date : jalaliDate;
 +  const format = (jalaliDate === null) ? (dateFormat || "YYYY-MM-DD") : "YYYY-MM-DD";
-+  const dateFormats = [..._buildVariations(format, input), ...UNAMBIGUOUS_FORMATS];
++  const dateFormats = [..._buildVariations(format, input), ...UNAMBIGUOUS_FORMATS_WITH_NUMERIC_WIDTHS];
 +  const cleanDate = input.replace(SEPARATORS, " ").trim();
    for (const format of dateFormats) {
      const m = moment.tz(cleanDate, format, true, timezone);
      if (m.isValid()) {
-@@ -178,7 +219,7 @@ export function parseDateStrict(
+@@ -178,7 +224,7 @@ export function parseDateStrict(
  }
  
  export function parseDateTime(dateTime: string, options: ParseOptions): number | undefined {
@@ -8365,7 +8400,7 @@ index 4543c09..a808323 100644
    if (!dateTime) {
      return;
    }
-@@ -186,7 +227,7 @@ export function parseDateTime(dateTime: string, options: ParseOptions): number |
+@@ -186,7 +232,7 @@ export function parseDateTime(dateTime: string, options: ParseOptions): number |
    const dateFormat = options.dateFormat || "YYYY-MM-DD";
    const timezone = options.timezone || "UTC";
  
@@ -8374,7 +8409,7 @@ index 4543c09..a808323 100644
    if (dateOnly) {
      return dateOnly;
    }
-@@ -204,7 +245,9 @@ export function parseDateTime(dateTime: string, options: ParseOptions): number |
+@@ -204,7 +250,9 @@ export function parseDateTime(dateTime: string, options: ParseOptions): number |
    }
  
    dateTime = parsedTime.remaining;
@@ -8385,7 +8420,80 @@ index 4543c09..a808323 100644
  
    if (!date) {
      return;
-@@ -319,6 +362,7 @@ function parseTimeZone(str: string, timezone: string): { remaining: string, tzOf
+@@ -249,8 +297,10 @@ function _getPartialFormat(input: string, format: string): string {
+ // strict. We want to allow YY|YYYY for either year specifier, as well as M for MMM or MMMM month
+ // specifiers. It's silly that we need to create multiple format variations to support this.
+ function _buildVariations(dateFormat: string, date: string) {
+-  // Momentjs has an undesirable feature in strict mode where MM and DD
+-  // matches require two digit numbers. Change MM, DD to M, D.
++  // A single M or D accepts either one or two digits in some Moment versions. Keep a version with
++  // MM/DD as well: newer Moment versions enforce the single-token width and reject zero-padded
++  // dates like "2025 05 04" against "YYYY M D". The rest of Grist uses strict parsing, so try
++  // both exact widths rather than relaxing the parser.
+   let format = dateFormat.replace(/MM+/g, m => (m === "MM" ? "M" : m))
+     .replace(/DD+/g, m => (m === "DD" ? "D" : m))
+     .replace(SEPARATORS, " ")
+@@ -265,19 +315,50 @@ function _buildVariations(dateFormat: string, date: string) {
+     format += " YYYY";
+   }
+ 
+-  format = _getPartialFormat(date, format);
+-
+-  // Consider some alternatives to the preferred format.
+-  const variations = new Set<string>([format]);
+-  const otherYear = format.replace(/Y{2,4}/, m => (m === "YY" ? "YYYY" : (m === "YYYY" ? "YY" : m)));
+-  variations.add(otherYear);
+-  variations.add(format.replace(/MMM+/, "M"));
+-  if (otherYear !== format) {
+-    variations.add(otherYear.replace(/MMM+/, "M"));
++  // Consider the preferred format at every one-/two-digit width combination. Month and day are
++  // independently padded by real input (e.g. "4/02/93"), so trying only M/D and MM/DD is not
++  // sufficient.
++  const variations = new Set<string>();
++  for (const initialFormat of _numericDateTokenWidthVariations(format)) {
++    const candidateFormat = _getPartialFormat(date, initialFormat);
++    // A short month-name token (MMM or MMMM) may receive a numeric month instead. Once replaced,
++    // include every M/D width combination too, since the source can mix padded and unpadded parts.
++    const candidates = new Set([
++      candidateFormat,
++      ..._numericDateTokenWidthVariations(candidateFormat.replace(/MMM+/, "M")),
++    ]);
++    for (const candidate of candidates) {
++      variations.add(candidate);
++      const otherYear = candidate.replace(/Y{2,4}/,
++        m => (m === "YY" ? "YYYY" : (m === "YYYY" ? "YY" : m)));
++      variations.add(otherYear);
++    }
+   }
+   return variations;
+ }
+ 
++// Build strict formats with every one-/two-digit combination for numeric month/day tokens. This
++// leaves month names, ordinals, and bracketed literals untouched, and works with Moment versions
++// whose strict parser requires the token width to match the input exactly.
++function _numericDateTokenWidthVariations(format: string): string[] {
++  const re = /\[[^\]]*\]|MMMMM|MMMM|MMM|MM|M|DD|Do|D/g;
++  const widths = [
++    {month: false, day: false},
++    {month: true, day: false},
++    {month: false, day: true},
++    {month: true, day: true},
++  ];
++  return [...new Set(widths.map(({month, day}) => format.replace(re, token => {
++    if (token === "M" && month) { return "MM"; }
++    if (token === "D" && day) { return "DD"; }
++    return token;
++  })))];
++}
++
++function _withNumericDateTokenWidths(formats: string[]): string[] {
++  return [...new Set(formats.flatMap(_numericDateTokenWidthVariations))];
++}
++
+ // Based on private calculateOffset in moment source code.
+ function calculateOffset(tzMatch: string[]): string {
+   const [, hhOffset, mmOffset] = tzMatch;
+@@ -319,6 +400,7 @@ function parseTimeZone(str: string, timezone: string): { remaining: string, tzOf
  // standardized HH:mm:ss format.
  // This turns out easier than coaxing moment to parse time sensibly and flexibly.
  function standardizeTime(timeString: string): { remaining: string, time: string } | undefined {
@@ -8393,7 +8501,7 @@ index 4543c09..a808323 100644
    const match = TIME_REGEX.exec(timeString);
    if (!match) {
      return;
-@@ -395,6 +439,7 @@ export function guessDateFormats(values: (string | null)[], timezone: string = "
+@@ -395,6 +477,7 @@ export function guessDateFormats(values: (string | null)[], timezone: string = "
  
  export const dateFormatOptions = [
    "YYYY-MM-DD",
@@ -945511,6 +945619,72 @@ index 0000000..3adef3b
 +    });
 +  });
 +});
+diff --git a/test/common/DateParser.ts b/test/common/DateParser.ts
+new file mode 100644
+index 0000000..598a6d9
+--- /dev/null
++++ b/test/common/DateParser.ts
+@@ -0,0 +1,60 @@
++/**
++ * End-to-end tests for Jalali Date and DateTime values as they pass through Grist's value parser
++ * (the same parser used for pasted/form strings) and formatter. Values are stored as Gregorian
++ * timestamps, but both Persian-digit input and the display after saving must retain the Jalali day.
++ */
++import { DocumentSettings } from "app/common/DocumentSettings";
++import { createFormatter } from "app/common/ValueFormatter";
++import { createParserRaw } from "app/common/ValueParser";
++
++import { assert } from "chai";
++
++const faSettings: DocumentSettings = { locale: "fa-IR" };
++
++describe("Jalali Date/DateTime value parsing", function() {
++  it("should parse and format Persian-digit Date values as real timestamps", function() {
++    const parser = createParserRaw("Date", { dateFormat: "YYYY/MM/DD" }, faSettings);
++    const formatter = createFormatter("Date", { dateFormat: "YYYY/MM/DD" }, faSettings);
++    const examples: Array<[string, string]> = [
++      ["۱۴۰۵/۰۹/۲۲", "2026-12-13"],
++      ["۱۴۰۵/۰۹/۱۳", "2026-12-04"],
++      ["۱۴۰۵/۰۹/۱۱", "2026-12-02"],
++      ["۱۴۰۴/۰۲/۱۴", "2025-05-04"],
++      ["۱۴۰۴/۰۲/۱۶", "2025-05-06"],
++      ["۱۴۰۴/۰۲/۲۵", "2025-05-15"],
++      ["۱۴۰۴/۰۲/۲۱", "2025-05-11"],
++      ["۱۴۰۴/۰۲/۱۵", "2025-05-05"],
++      ["۱۴۰۴/۰۳/۰۳", "2025-05-24"],
++      ["۱۴۰۴/۰۳/۰۴", "2025-05-25"],
++      ["۱۴۰۴/۰۳/۰۶", "2025-05-27"],
++      ["۱۴۰۴/۰۳/۱۱", "2025-06-01"],
++      ["۱۴۰۴/۰۳/۱۳", "2025-06-03"],
++      ["۱۴۰۴/۰۴/۲۹", "2025-07-20"],
++      ["۱۴۰۴/۰۵/۰۱", "2025-07-23"],
++    ];
++
++    for (const [input, iso] of examples) {
++      const expected = Date.parse(`${iso}T00:00:00Z`) / 1000;
++      const value = parser.cleanParse(input);
++      assert.equal(value, expected, `stored timestamp for ${input}`);
++      assert.equal(formatter.formatAny(value), input, `display after saving ${input}`);
++    }
++  });
++
++  it("should parse and format a Persian-digit DateTime without losing its time", function() {
++    const parser = createParserRaw("DateTime:UTC", {
++      dateFormat: "YYYY/MM/DD",
++      timeFormat: "HH:mm",
++    }, faSettings);
++    const formatter = createFormatter("DateTime:UTC", {
++      dateFormat: "YYYY/MM/DD",
++      timeFormat: "HH:mm",
++    }, faSettings);
++    const input = "۱۴۰۵/۰۹/۱۳ ۱۴:۳۰";
++    const expected = Date.UTC(2026, 11, 4, 14, 30) / 1000;
++    const value = parser.cleanParse(input);
++
++    assert.equal(value, expected);
++    assert.equal(formatter.formatAny(value), input);
++  });
++});
 diff --git a/test/common/ValueGuesser.ts b/test/common/ValueGuesser.ts
 index 6eabcd8..6169930 100644
 --- a/test/common/ValueGuesser.ts
@@ -945666,10 +945840,10 @@ index 6eabcd8..6169930 100644
      check(
 diff --git a/test/common/jalali.ts b/test/common/jalali.ts
 new file mode 100644
-index 0000000..7e42954
+index 0000000..f09e2b5
 --- /dev/null
 +++ b/test/common/jalali.ts
-@@ -0,0 +1,420 @@
+@@ -0,0 +1,450 @@
 +/**
 + * Tests for the Jalali (Persian calendar) support: the day-number conversion that everything else
 + * is built on, the month/leap/year facts, digits, the format and parse layer used by date cells,
@@ -945716,7 +945890,7 @@ index 0000000..7e42954
 +  unixDaysToJalali,
 +  unixSecondsToJalali,
 +} from "app/common/jalali";
-+import { parseDate, parseDateTime } from "app/common/parseDate";
++import { parseDate, parseDateStrict, parseDateTime } from "app/common/parseDate";
 +
 +import { assert } from "chai";
 +import moment from "moment-timezone";
@@ -945941,6 +946115,36 @@ index 0000000..7e42954
 +      assert.equal(ts("۱۴۰۵-۰۶-۰۱"), Math.floor(Date.UTC(2026, 7, 23) / 1000));
 +      assert.equal(jalaliDateStringToGregorian("1405-06-01", "YYYY-MM-DD"), "2026-08-23");
 +      assert.equal(jalaliDateStringToGregorian("1405/06/01", "YYYY/MM/DD"), "2026-08-23");
++    });
++
++    it("should save dates whose Gregorian equivalent has a zero-padded month or day", function() {
++      // These are representative of the intermittent failures: after conversion, Moment receives
++      // values such as 2026-12-04 and 2025-05-04. Both must parse in strict mode, not fall back to
++      // the raw Jalali string (which Grist would mark as unusual text).
++      const cases: Array<[string, string]> = [
++        ["۱۴۰۵/۰۹/۲۲", "2026-12-13"],
++        ["۱۴۰۵/۰۹/۱۳", "2026-12-04"],
++        ["۱۴۰۵/۰۹/۱۱", "2026-12-02"],
++        ["۱۴۰۴/۰۲/۱۴", "2025-05-04"],
++        ["۱۴۰۴/۰۲/۱۶", "2025-05-06"],
++        ["۱۴۰۴/۰۲/۲۵", "2025-05-15"],
++        ["۱۴۰۴/۰۲/۲۱", "2025-05-11"],
++        ["۱۴۰۴/۰۲/۱۵", "2025-05-05"],
++        ["۱۴۰۴/۰۳/۰۳", "2025-05-24"],
++        ["۱۴۰۴/۰۳/۰۴", "2025-05-25"],
++        ["۱۴۰۴/۰۳/۰۶", "2025-05-27"],
++        ["۱۴۰۴/۰۳/۱۱", "2025-06-01"],
++        ["۱۴۰۴/۰۳/۱۳", "2025-06-03"],
++        ["۱۴۰۴/۰۴/۲۹", "2025-07-20"],
++        ["۱۴۰۴/۰۵/۰۱", "2025-07-23"],
++      ];
++      for (const [input, iso] of cases) {
++        const expected = Date.parse(`${iso}T00:00:00Z`) / 1000;
++        assert.equal(parseDate(input, {
++          dateFormat: "YYYY/MM/DD", timezone: "UTC", jalali: true,
++        }), expected, input);
++        assert.equal(parseDateStrict(input, "YYYY/MM/DD", undefined, "UTC", true), expected, input);
++      }
 +    });
 +
 +    it("should ignore a weekday name typed with the date", function() {
@@ -946311,6 +946515,83 @@ index 0000000..8c2692f
 +    });
 +  });
 +});
+diff --git a/test/nbrowser/DateEditor.ts b/test/nbrowser/DateEditor.ts
+index 9cd2e79..462665a 100644
+--- a/test/nbrowser/DateEditor.ts
++++ b/test/nbrowser/DateEditor.ts
+@@ -42,12 +42,13 @@ describe("DateEditor", function() {
+   this.timeout(20000);
+   const cleanup = setupTestSuite();
+   let session: gu.Session;
++  let docId: string;
+ 
+   afterEach(() => gu.checkForErrors());
+ 
+   before(async function() {
+     session = await gu.session().login();
+-    await session.tempNewDoc(cleanup, "DateEditor");
++    docId = await session.tempNewDoc(cleanup, "DateEditor");
+     await gu.waitForServer();
+     await driver.executeAsyncScript(async (done: () => unknown) => {
+       await (window as any).loadScript("sinon.js");
+@@ -170,4 +171,57 @@ describe("DateEditor", function() {
+     assert.equal(await cell.getText(), "2020-02-26");
+     assert.equal(await driver.find(".datepicker").isPresent(), false);
+   });
++
++  it("should save Persian Jalali dates as valid dates and let the picker edit them", async function() {
++    this.timeout(60000);
++    // The pink cells reported by users are Grist's invalid-text treatment. Exercise the actual
++    // dates from the report (not just the parser helper), then make sure a picker selection goes
++    // through the same save path.
++    await session.createHomeApi().applyUserActions(docId, [[
++      "UpdateRecord", "_grist_DocInfo", 1,
++      {documentSettings: JSON.stringify({locale: "fa-IR"})},
++    ]]);
++    await gu.reloadDoc();
++
++    const firstCell = await gu.getCell({ col: "A", rowNum: 3 });
++    await firstCell.click();
++    await gu.setType(/Date/);
++    await gu.setDateFormat("YYYY/MM/DD");
++
++    const dates = [
++      "۱۴۰۵/۰۹/۲۲", "۱۴۰۵/۰۹/۱۳", "۱۴۰۵/۰۹/۱۱",
++      "۱۴۰۴/۰۲/۱۴", "۱۴۰۴/۰۲/۱۶", "۱۴۰۴/۰۲/۲۵", "۱۴۰۴/۰۲/۲۱", "۱۴۰۴/۰۲/۱۵",
++      "۱۴۰۴/۰۳/۰۳", "۱۴۰۴/۰۳/۰۴", "۱۴۰۴/۰۳/۰۶", "۱۴۰۴/۰۳/۱۱", "۱۴۰۴/۰۳/۱۳",
++      "۱۴۰۴/۰۴/۲۹", "۱۴۰۴/۰۵/۰۱",
++    ];
++    for (const [index, input] of dates.entries()) {
++      const rowNum = 3 + index;
++      const cell = await gu.getCell({ col: "A", rowNum });
++      await cell.click();
++      await gu.enterCell(input);
++      assert.equal(await cell.getText(), input);
++      assert.isFalse(await cell.find(".field_clip").matches(".invalid"),
++        `Jalali date ${input} should be stored as a Date, not invalid text`);
++    }
++
++    const cell = await gu.getCell({ col: "A", rowNum: 3 });
++    await openCellEditor(cell);
++    assert.equal(await driver.find(".celleditor_text_editor").value(), "۱۴۰۵/۰۹/۲۲");
++    await driver.findWait(".jjp-picker-root", 200);
++    const monthTitle = await driver.find('.jjp-picker-root button[title="انتخاب ماه و سال"]');
++    await monthTitle.click();
++    assert.isTrue(await driver.find(".jjp-picker-root").isPresent(),
++      "opening the month panel must not send focus back to the grid clipboard");
++    await monthTitle.click();
++    assert.isTrue(await driver.find(".jjp-picker-root").isPresent(),
++      "returning to the day panel must not dismiss the picker");
++    await driver.findContent(".jjp-picker-root button", /^۱۴$/).click();
++    assert.equal(await driver.find(".celleditor_text_editor").value(), "۱۴۰۵/۰۹/۱۴");
++    assert.isFalse(await driver.find(".jjp-picker-root").isPresent(),
++      "the picker should close after, not before, delivering the selected date");
++    await driver.sendKeys(Key.ENTER);
++    await gu.waitForServer();
++    assert.equal(await cell.getText(), "۱۴۰۵/۰۹/۱۴");
++    assert.isFalse(await cell.find(".field_clip").matches(".invalid"));
++  });
+ });
 diff --git a/test/server/lib/sendAppPage.ts b/test/server/lib/sendAppPage.ts
 index 73c827d..1f4f7cc 100644
 --- a/test/server/lib/sendAppPage.ts
