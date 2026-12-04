@@ -59,6 +59,13 @@ yarn run electron:preview
 yarn run electron
 ```
 
+The build includes the Persian UI, right-to-left layout, and Jalali calendar
+layer from the pinned `fa-overlay` submodule. `yarn run setup` applies it
+automatically, and `yarn run build` checks/applies it before compiling. To use
+Persian, select **فارسی** under **Account/Settings → Language**; set a document's
+locale to `fa-IR` or enable the Jalali calendar in a Date/DateTime column's
+widget settings when needed.
+
 ## Build as Flatpak (Linux) - additional steps
 
 Requirements: Flatpak and Flatpak Builder, plus Electron Builder.

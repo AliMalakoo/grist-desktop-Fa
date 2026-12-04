@@ -2,6 +2,10 @@
 
 set -e
 
+# Apply the pinned Persian/Jalali layer before the build setup touches core.
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+bash "$script_dir/apply-fa-overlay.sh"
+
 # Pick a version from https://github.com/indygreg/python-build-standalone/releases
 # Assets look like cpython-${PYTHON_VERSION}+${PYTHON_BUILD_DATE}-...
 # Must be >=3.10 to support PREVIOUS.

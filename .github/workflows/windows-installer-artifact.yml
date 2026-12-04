@@ -1,0 +1,65 @@
+name: Windows installer artifact
+
+on:
+  push:
+    branches:
+      - arena/c2b6f6f6-grist-desktop-fa
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Windows x64 installer
+    runs-on: windows-2022
+    env:
+      FORCE_COLOR: 1
+      GRIST_SKIP_EXT_AUTOSETUP: 1
+    steps:
+      - name: Set up bash association
+        run: |
+          cmd /c assoc .sh=bashscript
+          cmd /c ftype bashscript="%ProgramFiles%\Git\bin\bash.exe" "%1"
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: yarn install --network-timeout 300000 --ignore-optional
+
+      - name: Check version metadata
+        run: node ./scripts/check-metainfo-version-matches.js
+
+      - name: Set up Grist for Windows
+        run: yarn run setup
+        env:
+          RUN_OS: windows-2022
+          RUN_ARCH: x64
+
+      - name: Build Grist Desktop
+        run: yarn run build
+
+      - name: Package Windows installer
+        run: yarn run electron
+        env:
+          TARGET_ARCH: x64
+
+      - name: Upload installer and portable archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: grist-desktop-fa-0.3.18-windows-x64
+          path: |
+            dist/grist-desktop-0.3.18-win-x64.exe
+            dist/grist-desktop-0.3.18-win-x64.zip
+          if-no-files-found: error
+          retention-days: 14
