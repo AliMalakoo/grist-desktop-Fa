@@ -30,10 +30,31 @@ for (const w of sources.sdkWidgets) {
   assert.ok(fs.existsSync(path.join(dir, 'THIRD-PARTY-NOTICES.txt')));
   assert.ok(fs.existsSync(path.join(dir, 'licenses.json')));
 }
-// The older branch's additions must survive an update from the divergent source branch.
+// The older branches' additions must survive an update from the newest divergent branch.
 for (const file of ['app/common/timeOfDay.ts', 'app/client/components/JalaliCalendar.ts',
   'sandbox/grist/functions/test_jalali_date.py', 'app/client/widgets/NumericEditor.ts',
-  'app/client/lib/rtlPlacement.ts', 'test/common/persianCurrency.ts']) {
+  'app/client/lib/rtlPlacement.ts', 'test/common/persianCurrency.ts',
+  // 0.10.0: popups clamped to the viewport, and the calendar stylesheet fallback the build needs.
+  'app/client/lib/popupClamp.ts', 'app/client/components/CalendarWrapper.ts',
+  // 0.11.0: the upstream calendar browser test, vendored as a modified file.
+  'test/nbrowser/CalendarView.ts']) {
   assert.ok(fs.existsSync(path.join(overlay, file)), `lost previous feature: ${file}`);
 }
-console.log(`Persian release checks passed: ${widgets.length} unique local widgets, both source branches recorded.`);
+// The behaviours each release is built on, checked in the files that implement them, so a
+// future re-vendoring cannot quietly drop one while keeping the file.
+const behaviours = [
+  // 0.11.0: day/week display-only, month keeps editing; the read-only flag follows the doc.
+  ['app/client/components/CalendarWrapper.ts', /_applyReadOnly\(\)/],
+  ['app/client/components/CalendarWrapper.ts', /_docReadOnly/],
+  ['app/client/components/CalendarWrapper.ts', /getViewName\(\) !== "month"/],
+  // 0.11.0: the Jalali picker closes before the value is applied, and cannot be left behind.
+  ['app/client/widgets/DateEditor.ts', /_closeJalaliPicker\(\);\s*\n\s*try \{/],
+  ['app/client/ui/JalaliDatePicker.ts', /jjp-picker-root/],
+  // 0.10.0: a created DateTime column falls back to UTC when the doc timezone is unusable.
+  ['app/client/ui/CalendarConfigModal.ts', /moment\.tz\.zone\(docTz\)/],
+];
+for (const [file, pattern] of behaviours) {
+  const text = read(path.join(overlay, file));
+  assert.ok(pattern.test(text), `behaviour missing from ${file}: ${pattern}`);
+}
+console.log(`Persian release checks passed: ${widgets.length} unique local widgets, all source branches recorded.`);

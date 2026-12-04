@@ -67,6 +67,9 @@ export class JalaliDatePicker extends Disposable {
 
   public getDom(): HTMLElement {
     return cssPicker(
+      // Stable hook so the owning editor can sweep away a calendar it no longer owns (see
+      // DateEditor._closeJalaliPicker); a calendar left on screen is the bug this guards.
+      dom.cls("jjp-picker-root"),
       // The calendar lives inside the cell editor's popup; without this, a click on it would be
       // an "outside" click and the editor would close before the click lands. preventDefault on
       // mousedown keeps the text input from losing focus (so the grid doesn't commit the editor
@@ -111,7 +114,12 @@ export class JalaliDatePicker extends Disposable {
   }
 
   private _pick(j: JalaliDate) {
-    this._selected.set(j);
+    // Deliberately no `this._selected.set(j)` here. The picker closes the moment a day is picked
+    // (the host's onPick removes it), so the highlight has nothing left to highlight -- and
+    // emitting an observable from inside the native click dispatch used to crash grainjs's
+    // listener loop ("Cannot read properties of null (reading 'callback')") and leave the
+    // calendar frozen on screen, because the exception escaped before the host could close it.
+    // Picking must do one thing only: hand the date to the host.
     this._options.onPick(j);
   }
 

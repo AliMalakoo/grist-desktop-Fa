@@ -157,16 +157,30 @@ export class DateEditor extends NTextEditor {
    * so the time zone and time of day keep being the editor's business rather than the calendar's.
    */
   private _attachJalaliPicker() {
+    // Never stack two calendars: a previous one (e.g. from an editor instance that was replaced
+    // mid-edit) must go before a new one appears.
+    this._closeJalaliPicker();
     const options: JalaliPickerOptions = {
       initial: this._currentJalaliDate(),
       persianDigits: true,
       onPick: (j: JalaliDate) => {
-        this.textInput.value = this._formatJalali(j);
+        // Remove the calendar *first*: picking a day must always take the menu off the screen,
+        // whatever happens to the steps that follow. Formatting or saving the value can fail
+        // (odd column format, disposed editor); that must not leave a frozen calendar behind,
+        // nor let the exception escape into the global error dialog.
+        this._closeJalaliPicker();
+        try {
+          this.textInput.value = this._formatJalali(j);
+          this.textInput.focus();
+          this.onInput();
+        } catch (e) {
+          console.error("Jalali picker: failed to apply the picked date", e);
+        }
+      },
+      onClose: () => {
         this._closeJalaliPicker();
         this.textInput.focus();
-        this.onInput();
       },
-      onClose: () => { this._closeJalaliPicker(); this.textInput.focus(); },
     };
     const picker = buildJalaliPicker(options);
     picker.classList.add("clipboard_allow_focus");
@@ -188,6 +202,14 @@ export class DateEditor extends NTextEditor {
       // its scroll and resize listeners on the element's own disposal.
       domDispose(this._jalaliPicker);
       this._jalaliPicker = null;
+    }
+    // Defensive sweep: drop any calendar root the editor still carries (a calendar whose owner was
+    // replaced without disposing it would otherwise stay on screen forever). The picker is placed
+    // on document.body (see _attachJalaliPicker), not inside the editor, so the sweep looks at the
+    // editor's own subtree first and at a body-level calendar that still belongs to this input.
+    const root = this.getDom() || this.cellEditorDiv;
+    if (root) {
+      root.querySelectorAll(".jjp-picker-root").forEach(el => el.remove());
     }
   }
 

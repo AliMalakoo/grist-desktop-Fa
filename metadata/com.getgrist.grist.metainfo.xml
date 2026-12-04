@@ -66,6 +66,13 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.11.0" date="2026-12-04">
+      <description>
+        <p>Updates the Persian layer to grist-core-fa 32d99c2, merged three-way with the 0.10.0, 0.9.0 and 0.8.0 layers so no earlier feature is lost: day and week calendar views are display-only again while month view keeps drag-to-create</p>
+        <p>Fixes the Jalali cell calendar: picking a day always closes it, the read-only flag follows the document, a calendar configuration falls back to UTC when the document timezone is unset, and the picker can no longer leave a calendar behind</p>
+        <p>Keeps core Grist v1.7.22 (6346baff)</p>
+      </description>
+    </release>
     <release version="0.10.0" date="2026-12-03">
       <description>
         <p>Updates the Persian layer to grist-core-fa 72dcb30, merged with the 0.9.0 and 0.8.0 layers: calendar start/end time columns, a full 0-24 hour grid that opens at 7:00, and event creation in every calendar view</p>

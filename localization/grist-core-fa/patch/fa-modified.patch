@@ -353,7 +353,7 @@ index e562927..8704241 100644
    & > .${cssButton.className}:hover,
    & > .${cssButton.className}-primary {
 diff --git a/app/client/components/CalendarWrapper.ts b/app/client/components/CalendarWrapper.ts
-index cf746d4..e07e289 100644
+index cf746d4..e0f69f4 100644
 --- a/app/client/components/CalendarWrapper.ts
 +++ b/app/client/components/CalendarWrapper.ts
 @@ -1,6 +1,6 @@
@@ -414,25 +414,30 @@ index cf746d4..e07e289 100644
    /**
     * Loads the TUI module (imports.js keeps one copy) and builds the calendar inside `container`.
     * Returns null if the host was disposed while the module was still loading. Named `load` rather
-@@ -76,8 +110,9 @@ export class CalendarWrapper extends Disposable {
+@@ -76,8 +110,13 @@ export class CalendarWrapper extends Disposable {
    // Hour-label format and grid start day follow the browser locale.
    private _timeFormat: TimeFormat = getLocaleTimeFormat();
    private _weekStart: WeekStart = getLocaleWeekStart();
 -  // The last all-day-only value we sent to TUI, so we only call setOptions when it really changes.
 -  private _appliedAllDayOnly: boolean | null = null;
++  // The read-only flag that comes from the document/host side. Day and week views add a
++  // read-only flag of their own on top of it (see _applyReadOnly); month view is never
++  // read-only because of the view itself.
++  private _docReadOnly = false;
 +  // Timers of the pending assertions of the opening hour (see _scrollToOpeningHour). Cleared as a
 +  // list when a new view is drawn; one that has already fired is harmless to clear again.
 +  private _scrollTimers: number[] = [];
  
    // How many events each day of Day/Week could not show, keyed as in CalendarRenderer's dayKey.
    // Kept because TUI redraws the headers these are written into; see _paintHiddenCounts.
-@@ -93,9 +128,15 @@ export class CalendarWrapper extends Disposable {
+@@ -93,12 +132,21 @@ export class CalendarWrapper extends Disposable {
    ) {
      super();
      const startDayOfWeek = weekStartToIndex(this._weekStart);
 +    // Weekday names for the grid header, in the interface language. TUI otherwise draws
 +    // English "Sun..Sat" with Latin digits, even when the title above them is in Persian.
 +    const dayNames = getWeekdayNames();
++    this._docReadOnly = this._host.isReadOnly();
      this._calendar = new Ctor(this._container, {
 -      week: { taskView: false, startDayOfWeek },
 -      month: { startDayOfWeek },
@@ -443,8 +448,14 @@ index cf746d4..e07e289 100644
 +      month: { startDayOfWeek, dayNames },
        usageStatistics: false,   // never phone home to Google Analytics
        defaultView: perspective,
-       isReadOnly: this._host.isReadOnly(),
-@@ -106,7 +147,7 @@ export class CalendarWrapper extends Disposable {
+-      isReadOnly: this._host.isReadOnly(),
++      // Day and week start out display-only (no drag-to-create, no drag-to-move, no resize);
++      // month view keeps the editing behaviour. See _applyReadOnly.
++      isReadOnly: this._docReadOnly || perspective !== "month",
+       theme: this._calendarTheme(),
+       useFormPopup: false,      // we never use TUI's create/edit form; see the selectDateTime handler
+       useDetailPopup: false,    // we open Grist's Record Card on double-click instead
+@@ -106,7 +154,7 @@ export class CalendarWrapper extends Disposable {
        // selectDateTime directly (no popup): we add the Grist row for the dragged range and open
        // Grist's Record Card on it. Double-click an existing event also opens the Record Card.
        gridSelection: { enableDblClick: true, enableClick: false },
@@ -453,7 +464,7 @@ index cf746d4..e07e289 100644
        calendars: [{
          id: CALENDAR_NAME,
          // Never shown: we use a single calendar, and TUI's popups (which would display this) are
-@@ -117,7 +158,9 @@ export class CalendarWrapper extends Disposable {
+@@ -117,7 +165,9 @@ export class CalendarWrapper extends Disposable {
        }],
      });
      this._wireEvents();
@@ -463,7 +474,23 @@ index cf746d4..e07e289 100644
        this._calendar.destroy();
        this._clearSelectionOverlay();
      });
-@@ -176,6 +219,9 @@ export class CalendarWrapper extends Disposable {
+@@ -160,10 +210,14 @@ export class CalendarWrapper extends Disposable {
+ 
+   public setTheme() { this._calendar.setTheme(this._calendarTheme()); }
+ 
+-  public setReadOnly(isReadOnly: boolean) { this._calendar.setOptions({ isReadOnly }); }
++  public setReadOnly(isReadOnly: boolean) {
++    this._docReadOnly = isReadOnly;
++    this._applyReadOnly();
++  }
+ 
+   public changeView(view: Perspective) {
+     this._calendar.changeView(view);
++    this._applyReadOnly();
+     this.updateUIAfterNavigation();
+   }
+ 
+@@ -176,6 +230,9 @@ export class CalendarWrapper extends Disposable {
  
    public updateUIAfterNavigation() {
      this.updateTitle();
@@ -473,7 +500,7 @@ index cf746d4..e07e289 100644
      // The host draws whatever entered the new range, so the accent goes on afterwards. It has to be
      // painted again even for an event that stayed on screen: month view accents a single-day event
      // through its fill, while day and week views use its border.
-@@ -183,12 +229,26 @@ export class CalendarWrapper extends Disposable {
+@@ -183,12 +240,26 @@ export class CalendarWrapper extends Disposable {
      this._repaintSelected();
    }
  
@@ -506,7 +533,7 @@ index cf746d4..e07e289 100644
    }
  
    /**
-@@ -256,7 +316,7 @@ export class CalendarWrapper extends Disposable {
+@@ -256,7 +327,7 @@ export class CalendarWrapper extends Disposable {
      const current = cal.getDate().toDate();
      let title: string;
      if (view === "day") {
@@ -515,7 +542,7 @@ index cf746d4..e07e289 100644
          weekday: "short", day: "numeric", month: "short", year: "numeric",
        });
      } else if (view === "week") {
-@@ -268,9 +328,10 @@ export class CalendarWrapper extends Disposable {
+@@ -268,9 +339,10 @@ export class CalendarWrapper extends Disposable {
          { day: "numeric" } :
          (sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
        const endFmt: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
@@ -528,7 +555,57 @@ index cf746d4..e07e289 100644
      }
      this._titleDom.textContent = title;
    }
-@@ -422,10 +483,34 @@ export class CalendarWrapper extends Disposable {
+@@ -301,6 +373,21 @@ export class CalendarWrapper extends Disposable {
+     if (this._selectedId !== null) { this._paint(this._selectedId, true); }
+   }
+ 
++  /**
++   * Day and week views are display-only: they show the events and their date/time details and
++   * nothing else. TUI's read-only mode is what enforces that -- it refuses to start a grid
++   * selection (so no drag-to-create and no double-click selection), and refuses to move or
++   * resize events -- while clicks on events keep firing, so selecting a row still works.
++   * Month view is the editing view and stays interactive unless the document itself is
++   * read-only. The flag is recomputed on every view change, so switching day/week/month
++   * re-applies the right one.
++   */
++  private _applyReadOnly() {
++    this._calendar.setOptions({
++      isReadOnly: this._docReadOnly || this._calendar.getViewName() !== "month",
++    });
++  }
++
+   private _wireEvents() {
+     const cal = this._calendar;
+ 
+@@ -323,13 +410,21 @@ export class CalendarWrapper extends Disposable {
+       this._host.onOpen(rowId);
+     });
+ 
+-    // Drag on empty grid space to create: add the Grist row for the dragged range, then open
+-    // Grist's Record Card on it (the same editor double-clicking an event opens) so the user fills
+-    // in the rest. Only the create path opens the card; drag/resize of an existing event doesn't.
+-    // With the form popup off, TUI fires `selectDateTime` (not `beforeCreateEvent`, which only comes
+-    // from that popup's Save button) when a grid drag completes; it carries the dragged start/end
+-    // and all-day flag, which is all we need to seed the new row.
++    // Drag on empty grid space to create (month view only -- day and week are display-only, see
++    // _applyReadOnly): add the Grist row for the dragged range, then open Grist's Record Card on it
++    // (the same editor double-clicking an event opens) so the user fills in the rest. Only the
++    // create path opens the card; drag/resize of an existing event doesn't. With the form popup
++    // off, TUI fires `selectDateTime` (not `beforeCreateEvent`, which only comes from that popup's
++    // Save button) when a grid drag completes; it carries the dragged start/end and all-day flag,
++    // which is all we need to seed the new row.
+     cal.on("selectDateTime", async ({ start, end, isAllday }) => {
++      // Day and week must never create a row: they only show events. TUI's read-only mode already
++      // stops a drag from starting there, and this guard covers any path that still reports a
++      // selection (e.g. a double-click), so creation cannot slip through either way.
++      if (this._calendar.getViewName() !== "month") {
++        cal.clearGridSelections();
++        return;
++      }
+       // selectDateTime hands back plain Dates; makeGristDateTime needs a TZDate (it calls .tz()),
+       // so wrap them the same way _getAdjustedDate does.
+       const rowId = await this._host.onCreate(this.tzDate(start), this.tzDate(end), isAllday);
+@@ -422,10 +517,34 @@ export class CalendarWrapper extends Disposable {
    // now-indicator default to different styles ("03 pm" vs "15:44"); format both with one helper so
    // they agree. The drag-selection label can't be templated, so it's hidden via CSS and redrawn as
    // an overlay in _syncSelectionOverlay to match.
@@ -564,7 +641,7 @@ index cf746d4..e07e289 100644
      };
    }
  
-@@ -508,6 +593,48 @@ export class CalendarWrapper extends Disposable {
+@@ -508,6 +627,48 @@ export class CalendarWrapper extends Disposable {
      this._selectionLabels.forEach(el => el.remove());
      this._selectionLabels = [];
    }
@@ -613,7 +690,7 @@ index cf746d4..e07e289 100644
  }
  
  // The columns the user has to map, as shown in the creator panel.
-@@ -525,6 +652,15 @@ export function getCalendarColumns(): ColumnsToMap {
+@@ -525,6 +686,15 @@ export function getCalendarColumns(): ColumnsToMap {
        allowMultiple: false,
        strictType: true,
      },
@@ -629,7 +706,7 @@ index cf746d4..e07e289 100644
      {
        name: "endDate",
        title: t("End Date"),
-@@ -534,6 +670,15 @@ export function getCalendarColumns(): ColumnsToMap {
+@@ -534,6 +704,15 @@ export function getCalendarColumns(): ColumnsToMap {
        allowMultiple: false,
        strictType: true,
      },
@@ -645,7 +722,7 @@ index cf746d4..e07e289 100644
      {
        name: "isAllDay",
        title: t("Is All Day"),
-@@ -599,10 +744,21 @@ export const cssCalendarContainer = styled("div", `
+@@ -599,10 +778,21 @@ export const cssCalendarContainer = styled("div", `
  type CalendarThemeOption = NonNullable<Options["theme"]>;
  
  type TimeFormat = "12h" | "24h";
@@ -668,7 +745,7 @@ index cf746d4..e07e289 100644
  // Hour labels for the axis, now-indicator, and drag-selection overlay, in 12h ("3:00 pm") or 24h
  // ("15:00") style. The argument is a TUI TZDate, which exposes getHours()/getMinutes()
  // like a Date (the same accessors TUI's own format tokens use), so reading local wall-clock time
-@@ -638,18 +794,53 @@ function formatSelectionLabel(text: string, format: TimeFormat): string | null {
+@@ -638,18 +828,53 @@ function formatSelectionLabel(text: string, format: TimeFormat): string | null {
    return null;
  }
  
@@ -727,7 +804,7 @@ index cf746d4..e07e289 100644
        return weekInfo.firstDay === 1 ? "mon" : "sun";
      }
    } catch (e) {
-@@ -658,6 +849,26 @@ function getLocaleWeekStart(): WeekStart {
+@@ -658,6 +883,26 @@ function getLocaleWeekStart(): WeekStart {
    return "sun";
  }
  
@@ -1659,10 +1736,10 @@ index ea62341..727b2e3 100644
          ctl.onDispose(() => isRemainingUsersMenuOpen.set(false));
          return buildRemainingUsersList(ctl, usersObs);
 diff --git a/app/client/ui/CalendarConfigModal.ts b/app/client/ui/CalendarConfigModal.ts
-index 33e1db0..165b051 100644
+index 33e1db0..393c593 100644
 --- a/app/client/ui/CalendarConfigModal.ts
 +++ b/app/client/ui/CalendarConfigModal.ts
-@@ -4,8 +4,8 @@ import { makeT } from "app/client/lib/localization";
+@@ -4,14 +4,15 @@ import { makeT } from "app/client/lib/localization";
  import { ColumnRec, ViewSectionRec } from "app/client/models/DocModel";
  import { WidgetColumnMapping } from "app/client/models/entities/ViewSectionRec";
  import { cssLabel, cssRow } from "app/client/ui/RightPanelStyles";
@@ -1673,7 +1750,14 @@ index 33e1db0..165b051 100644
  import { IOptionFull, select } from "app/client/ui2018/menus";
  import { saveModal } from "app/client/ui2018/modals";
  import { ColumnToMapImpl } from "app/common/ColumnToMap";
-@@ -26,14 +26,15 @@ const CREATE_NEW = "create-new";
+ import { isDateOnlyType } from "app/common/gristTypes";
+ 
+ import { Computed, dom, Observable, styled, UseCB } from "grainjs";
++import moment from "moment-timezone";
+ 
+ const t = makeT("CalendarConfigModal");
+ const testId = makeTestId("test-calendar-setup-");
+@@ -26,14 +27,15 @@ const CREATE_NEW = "create-new";
  type DateMode = "date" | "datetime";
  
  // A slot select holds either a real column rowId (a positive number), the CREATE_NEW sentinel,
@@ -1693,7 +1777,7 @@ index 33e1db0..165b051 100644
   *
   * The mapping is stored the same way the right-panel picker stores it: as colRefs (rowIds)
   * under `viewSection.customDef.columnsMapping` (see CustomSectionConfig.ts). Column creation
-@@ -53,57 +54,98 @@ export function buildCalendarSetupModal(section: ViewSectionRec, gristDoc: Grist
+@@ -53,57 +55,98 @@ export function buildCalendarSetupModal(section: ViewSectionRec, gristDoc: Grist
      // A locked table forbids adding columns, so - as with a summary - offer existing columns only.
      const canCreateColumns = !isSummary && !section.table.peek().disableAddRemoveColumns.peek();
  
@@ -1810,7 +1894,7 @@ index 33e1db0..165b051 100644
        if (start === null || end === null) { return ""; }
        if (start !== end) {
          return t("Start and end must be the same date type.");
-@@ -111,6 +153,11 @@ export function buildCalendarSetupModal(section: ViewSectionRec, gristDoc: Grist
+@@ -111,6 +154,11 @@ export function buildCalendarSetupModal(section: ViewSectionRec, gristDoc: Grist
        return "";
      });
  
@@ -1822,7 +1906,24 @@ index 33e1db0..165b051 100644
      const noDateColumns = Computed.create(owner, use => isSummary && use(dateColumns).length === 0);
      const noTextColumns = Computed.create(owner, use => isSummary && use(textColumns).length === 0);
  
-@@ -141,12 +188,22 @@ export function buildCalendarSetupModal(section: ViewSectionRec, gristDoc: Grist
+@@ -133,7 +181,15 @@ export function buildCalendarSetupModal(section: ViewSectionRec, gristDoc: Grist
+       // A bare "DateTime" makes the engine default to America/New_York; created columns must carry
+       // the doc timezone (same convention as TypeConversion.addColTypeSuffix) so the grid, formulas
+       // and exports agree with what the calendar renders.
+-      const dateType = mode === "date" ? "Date" : `DateTime:${gristDoc.docInfo.timezone.peek()}`;
++      //
++      // The doc timezone can be missing: _grist_DocInfo.timezone defaults to the empty string for
++      // documents whose row was never filled in, and an empty (or invented) zone would create a
++      // "DateTime:" column of a broken type -- its dates and times then render wrong in the grid
++      // and in this very calendar, which is the date-and-time trouble this setup dialog must not
++      // cause. Fall back to UTC so a created date+time column is always a valid, well-defined type.
++      const docTz = gristDoc.docInfo.timezone.peek();
++      const tz = (docTz && moment.tz.zone(docTz)) ? docTz : "UTC";
++      const dateType = mode === "date" ? "Date" : `DateTime:${tz}`;
+       // insertColumn passes nestInActiveBundle:true, so with this outer bundle active each new
+       // column folds into the single "Configure calendar" action. One undo then backs out the
+       // columns, the mapping and the view together, and a failed mapping write leaves no orphans.
+@@ -141,12 +197,22 @@ export function buildCalendarSetupModal(section: ViewSectionRec, gristDoc: Grist
          const startRef = await resolveColumn(startVal.get(), dateType, t("Start"));
          const endRef = await resolveColumn(endVal.get(), dateType, t("End"));
          const titleRef = await resolveColumn(titleVal.get(), "Text", t("Title"));
@@ -1848,7 +1949,7 @@ index 33e1db0..165b051 100644
        });
      }
  
-@@ -163,7 +220,7 @@ export function buildCalendarSetupModal(section: ViewSectionRec, gristDoc: Grist
+@@ -163,7 +229,7 @@ export function buildCalendarSetupModal(section: ViewSectionRec, gristDoc: Grist
            buttonSelect<DateMode>(dateMode, [
              { value: "date", label: t("Date only") },
              { value: "datetime", label: t("Date + time") },
@@ -1857,7 +1958,7 @@ index 33e1db0..165b051 100644
          ),
          cssLabel(t("Start")),
          cssRow(select(startVal, dateOptions(false), { defaultLabel: t("Select a column") }), testId("start")),
-@@ -171,24 +228,56 @@ export function buildCalendarSetupModal(section: ViewSectionRec, gristDoc: Grist
+@@ -171,24 +237,56 @@ export function buildCalendarSetupModal(section: ViewSectionRec, gristDoc: Grist
            t("This summary table has no date column. Add a formula column such as MIN($group.Date) first."),
            testId("summary-hint"),
          ))),
@@ -1918,7 +2019,7 @@ index 33e1db0..165b051 100644
  }
  
  // True when a slot value points at a real, existing column (a positive rowId), as opposed to
-@@ -207,6 +296,13 @@ const cssHelpText = styled("div", `
+@@ -207,6 +305,13 @@ const cssHelpText = styled("div", `
    margin-bottom: 16px;
  `);
  
@@ -3822,7 +3923,7 @@ index ace277b..d9b59a8 100644
          // Close if clicking into the background. (The default modal's behavior for this isn't
          // triggered because our content covers the whole screen.)
 diff --git a/app/client/widgets/DateEditor.ts b/app/client/widgets/DateEditor.ts
-index 49b75d2..7bee35e 100644
+index 49b75d2..7e9cdaa 100644
 --- a/app/client/widgets/DateEditor.ts
 +++ b/app/client/widgets/DateEditor.ts
 @@ -1,12 +1,25 @@
@@ -3926,7 +4027,7 @@ index 49b75d2..7bee35e 100644
      });
      return timestamp !== null ? timestamp : this.textInput.value;
    }
-@@ -76,22 +116,101 @@ export class DateEditor extends NTextEditor {
+@@ -76,22 +116,123 @@ export class DateEditor extends NTextEditor {
    // Moment value formatting helper.
    protected formatValue(value: CellValue, formatString: string | undefined, shouldFallBackToValue: boolean) {
      if (typeof value === "number" && formatString) {
@@ -3974,16 +4075,30 @@ index 49b75d2..7bee35e 100644
 +   * so the time zone and time of day keep being the editor's business rather than the calendar's.
 +   */
 +  private _attachJalaliPicker() {
++    // Never stack two calendars: a previous one (e.g. from an editor instance that was replaced
++    // mid-edit) must go before a new one appears.
++    this._closeJalaliPicker();
 +    const options: JalaliPickerOptions = {
 +      initial: this._currentJalaliDate(),
 +      persianDigits: true,
 +      onPick: (j: JalaliDate) => {
-+        this.textInput.value = this._formatJalali(j);
++        // Remove the calendar *first*: picking a day must always take the menu off the screen,
++        // whatever happens to the steps that follow. Formatting or saving the value can fail
++        // (odd column format, disposed editor); that must not leave a frozen calendar behind,
++        // nor let the exception escape into the global error dialog.
++        this._closeJalaliPicker();
++        try {
++          this.textInput.value = this._formatJalali(j);
++          this.textInput.focus();
++          this.onInput();
++        } catch (e) {
++          console.error("Jalali picker: failed to apply the picked date", e);
++        }
++      },
++      onClose: () => {
 +        this._closeJalaliPicker();
 +        this.textInput.focus();
-+        this.onInput();
 +      },
-+      onClose: () => { this._closeJalaliPicker(); this.textInput.focus(); },
 +    };
 +    const picker = buildJalaliPicker(options);
 +    picker.classList.add("clipboard_allow_focus");
@@ -4005,6 +4120,14 @@ index 49b75d2..7bee35e 100644
 +      // its scroll and resize listeners on the element's own disposal.
 +      domDispose(this._jalaliPicker);
 +      this._jalaliPicker = null;
++    }
++    // Defensive sweep: drop any calendar root the editor still carries (a calendar whose owner was
++    // replaced without disposing it would otherwise stay on screen forever). The picker is placed
++    // on document.body (see _attachJalaliPicker), not inside the editor, so the sweep looks at the
++    // editor's own subtree first and at a body-level calendar that still belongs to this input.
++    const root = this.getDom() || this.cellEditorDiv;
++    if (root) {
++      root.querySelectorAll(".jjp-picker-root").forEach(el => el.remove());
 +    }
 +  }
 +
@@ -8040,6 +8163,85 @@ index 6eabcd8..6169930 100644
    it("should require 90% of values to be parsed", function() {
      // 90% of the strings can be parsed to numbers, so guess Numeric.
      check(
+diff --git a/test/nbrowser/CalendarView.ts b/test/nbrowser/CalendarView.ts
+index a285b8e..b7a48ab 100644
+--- a/test/nbrowser/CalendarView.ts
++++ b/test/nbrowser/CalendarView.ts
+@@ -332,30 +332,57 @@ describe("CalendarView", function() {
+     assert.isFalse(await driver.find(".test-record-card-popup-overlay").isPresent());
+   });
+ 
+-  it("creates a row and opens the Record Card when the grid is dragged", async function() {
+-    // Drag on an empty grid to select a time range. With TUI's create-event form popup off
+-    // (useFormPopup: false), this adds a Grist row for the range and opens Grist's Record Card on
+-    // it, rather than showing TUI's own popup.
+-    const day = await gotoCleanDay(9);
+-    const grid = await driver.find(".test-calendar-widget");
++  for (const perspective of ["day", "week"]) {
++    it(`does not create rows from grid gestures in ${perspective} view`, async function() {
++      // TUI day and week are display-only: they show what exists and never create a record from
++      // an empty-grid gesture (drag or double-click). Month view still creates -- see below.
++      await gotoCleanDay(9);
++      await driver.find(`.test-calendar-perspective-${perspective}`).click();
++      const before = await getTableRowIds();
++      const grid = await driver.find(".test-calendar-widget");
++      await driver.withActions(a => a
++        .move({ origin: grid, x: 0, y: -60 }).press()
++        .move({ origin: grid, x: 0, y: -50 }).pause(120)
++        .move({ origin: grid, x: 0, y: 60 }).pause(120).release());
++      await driver.withActions(a => a.doubleClick(grid));
++      await driver.sleep(300);  // Allow TUI's debounced click handling to run before a negative check.
++      await gu.waitForServer();
++      assert.deepEqual(await getTableRowIds(), before);
++      assert.isFalse(await driver.find(".test-record-card-popup-overlay").isPresent());
++      assert.isFalse(await driver.find(".toastui-calendar-popup-container").isPresent());
++      assert.isNull(await getEventByTitle("New Event"));
++    });
++  }
++
++  it("creates a row and opens the Record Card when the month grid is dragged", async function() {
++    // Switching back from display-only day/week must restore real drag-to-create in month view.
++    // Use an otherwise-empty future month and the middle of a week, away from date headings.
++    await gotoCleanDay(39);
++    await driver.find(".test-calendar-perspective-month").click();
++    assert.equal(await getViewName(), "month");
++    const before = await getTableRowIds();
++    const cells = await driver.findElements(By.css(".test-calendar-widget .toastui-calendar-daygrid-cell"));
++    assert.isAtLeast(cells.length, 21);
+     await driver.withActions(a => a
+-      .move({ origin: grid, x: 0, y: -60 })
+-      .press()
+-      .move({ origin: grid, x: 0, y: -50 })
+-      .pause(120)
+-      .move({ origin: grid, x: 0, y: 60 })
+-      .pause(120)
+-      .release());
++      .move({ origin: cells[15] }).press()
++      .move({ origin: cells[15], x: 5 }).pause(120)
++      .move({ origin: cells[17] }).pause(120).release());
++    await driver.findWait(".test-record-card-popup-overlay", 3000);
+     await gu.waitForServer();
+-    // Grist's Record Card opens (not TUI's create-event form popup), and a new event lands on the day.
+-    assert.isTrue(await driver.findWait(".test-record-card-popup-overlay", 2000).isDisplayed());
++    assert.lengthOf(await getTableRowIds(), before.length + 1);
+     assert.isFalse(await driver.find(".toastui-calendar-popup-container").isPresent());
+     await driver.wait(async () => Boolean(await getEventByTitle("New Event")), 2000);
+     const event = await getEventByTitle("New Event");
+-    assert.equal(moment(event!.startMs).format("YYYY-MM-DD"), day);
+-    // The card and the placeholder "New Event" row are cleaned up by the afterEach teardown.
++    assert.isTrue(event!.isAllDay);
++    assert.isAtLeast(event!.endMs! - event!.startMs!, 24 * 3600 * 1000);
+   });
+ 
++  async function getTableRowIds(): Promise<number[]> {
++    return driver.executeScript(`
++      return window.gristDocPageModel.gristDoc.get().docData.getTable("Table1").getRowIds();
++    `);
++  }
++
+   describe("perspective", function() {
+     before(async function() {
+       await gu.reloadDoc();
 diff --git a/test/server/lib/sendAppPage.ts b/test/server/lib/sendAppPage.ts
 index 73c827d..782ef90 100644
 --- a/test/server/lib/sendAppPage.ts

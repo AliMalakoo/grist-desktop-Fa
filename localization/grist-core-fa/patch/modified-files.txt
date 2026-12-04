@@ -86,4 +86,5 @@ sandbox/grist/test_functions.py
 sandbox/grist/usertypes.py
 stubs/app/server/server.ts
 test/common/ValueGuesser.ts
+test/nbrowser/CalendarView.ts
 test/server/lib/sendAppPage.ts

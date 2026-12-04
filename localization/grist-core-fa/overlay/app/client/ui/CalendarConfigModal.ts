@@ -12,6 +12,7 @@ import { ColumnToMapImpl } from "app/common/ColumnToMap";
 import { isDateOnlyType } from "app/common/gristTypes";
 
 import { Computed, dom, Observable, styled, UseCB } from "grainjs";
+import moment from "moment-timezone";
 
 const t = makeT("CalendarConfigModal");
 const testId = makeTestId("test-calendar-setup-");
@@ -180,7 +181,15 @@ export function buildCalendarSetupModal(section: ViewSectionRec, gristDoc: Grist
       // A bare "DateTime" makes the engine default to America/New_York; created columns must carry
       // the doc timezone (same convention as TypeConversion.addColTypeSuffix) so the grid, formulas
       // and exports agree with what the calendar renders.
-      const dateType = mode === "date" ? "Date" : `DateTime:${gristDoc.docInfo.timezone.peek()}`;
+      //
+      // The doc timezone can be missing: _grist_DocInfo.timezone defaults to the empty string for
+      // documents whose row was never filled in, and an empty (or invented) zone would create a
+      // "DateTime:" column of a broken type -- its dates and times then render wrong in the grid
+      // and in this very calendar, which is the date-and-time trouble this setup dialog must not
+      // cause. Fall back to UTC so a created date+time column is always a valid, well-defined type.
+      const docTz = gristDoc.docInfo.timezone.peek();
+      const tz = (docTz && moment.tz.zone(docTz)) ? docTz : "UTC";
+      const dateType = mode === "date" ? "Date" : `DateTime:${tz}`;
       // insertColumn passes nestInActiveBundle:true, so with this outer bundle active each new
       // column folds into the single "Configure calendar" action. One undo then backs out the
       // columns, the mapping and the view together, and a failed mapping write leaves no orphans.

@@ -1,18 +1,18 @@
 {
   "repository": "https://github.com/AliMalakoo/grist-core-fa",
   "latest": {
-    "branch": "arena/f4d4ddb2-grist-core-fa",
-    "commit": "72dcb30b55cbcfbc5ebe6351d671532663284212"
+    "branch": "arena/841565e7-grist-core-fa",
+    "commit": "32d99c2df8e5f30f88d3824bb529c4396494c354"
   },
   "preserved": {
+    "branch": "arena/f4d4ddb2-grist-core-fa",
+    "commit": "72dcb30b55cbcfbc5ebe6351d671532663284212",
+    "desktopTag": "v0.10.0"
+  },
+  "preservedEarlier": {
     "branch": "arena/5e4dcaa4-grist-core-fa",
     "commit": "e6605bbad90e59160f1a969e4a548ead3206dd49",
     "desktopTag": "v0.9.0"
-  },
-  "preservedEarlier": {
-    "branch": "arena/6e8fef8a-grist-core-fa",
-    "commit": "0675a35630aaa611921a8afa10ae8a79b1e5ed3d",
-    "desktopTag": "v0.8.0"
   },
   "commonBase": "e799de03896a9e96e45672019fa0bbf2b00f25c8",
   "sdkWidgets": [
@@ -86,5 +86,10 @@
       "slug": "signature-pad",
       "version": "0.2.3"
     }
-  ]
+  ],
+  "preservedOldest": {
+    "branch": "arena/6e8fef8a-grist-core-fa",
+    "commit": "0675a35630aaa611921a8afa10ae8a79b1e5ed3d",
+    "desktopTag": "v0.8.0"
+  }
 }

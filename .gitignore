@@ -18,3 +18,7 @@ test-logs
 # tsconfig.json or _build) would otherwise silently drop files the layer needs.
 !localization/grist-core-fa/
 !localization/grist-core-fa/**
+
+# Local scaffolding for building this repo offline in a sandbox (tarball store + scripts).
+# Not part of the product or the release; delete it or keep it out of commits.
+.offline-deps/
