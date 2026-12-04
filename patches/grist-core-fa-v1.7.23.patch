@@ -7035,24 +7035,21 @@ index 93ee8db..bcdec50 100644
    Ref: ReferenceConverter,
    RefList: ReferenceListConverter,
 diff --git a/app/common/ValueFormatter.ts b/app/common/ValueFormatter.ts
-index 05365ad..4d01ca6 100644
+index 05365ad..40c98f3 100644
 --- a/app/common/ValueFormatter.ts
 +++ b/app/common/ValueFormatter.ts
-@@ -6,7 +6,12 @@ import * as gristTypes from "app/common/gristTypes";
+@@ -6,7 +6,9 @@ import * as gristTypes from "app/common/gristTypes";
  import { getReferencedTableId, isList } from "app/common/gristTypes";
  import * as gutil from "app/common/gutil";
  import { isHiddenTable } from "app/common/isHiddenTable";
 -import { buildNumberFormat, NumberFormatOptions } from "app/common/NumberFormat";
 +import { buildNumberFormat, getCurrency, getPersianCurrencyLabel, NumberFormatOptions } from "app/common/NumberFormat";
 +import { formatJalaliMoment, jalaliFormatOptions, shouldUseJalali } from "app/common/jalali";
-+import {
-+  buildNumberFormat, buildNumericPartFormat, getCurrency, LRI, NumberFormatOptions, PDI, PERSIAN_CURRENCY_SYMBOLS,
-+} from "app/common/NumberFormat";
 +import { DEFAULT_CLOCK_FORMAT, formatTimeOfDay } from "app/common/timeOfDay";
  import { createParserOrFormatterArguments, ReferenceParsingOptions } from "app/common/ValueParser";
  import { GristObjCode } from "app/plugin/GristData";
  import { decodeObject, GristDateTime } from "app/plugin/objtypes";
-@@ -109,10 +114,17 @@ class AnyFormatter extends BaseFormatter {
+@@ -109,10 +111,17 @@ class AnyFormatter extends BaseFormatter {
  export class NumericFormatter extends BaseFormatter {
    private _numFormat: Intl.NumberFormat;
    private _formatter: (val: number) => string;
@@ -7070,7 +7067,7 @@ index 05365ad..4d01ca6 100644
      this._formatter = (options.numSign === "parens") ? this._formatParens : this._formatPlain;
    }
  
-@@ -121,14 +133,19 @@ export class NumericFormatter extends BaseFormatter {
+@@ -121,14 +130,19 @@ export class NumericFormatter extends BaseFormatter {
    }
  
    public _formatPlain(value: number): string {
@@ -7093,7 +7090,7 @@ index 05365ad..4d01ca6 100644
    }
  }
  
-@@ -138,15 +155,53 @@ class IntFormatter extends NumericFormatter {
+@@ -138,15 +152,53 @@ class IntFormatter extends NumericFormatter {
    }
  }
  
@@ -7148,7 +7145,7 @@ index 05365ad..4d01ca6 100644
      super(type, widgetOpts, docSettings);
      // Allow encoded dates/datetimes ([d, number] or [D, number, timezone])
      // which are found in formula columns of type Any,
-@@ -165,6 +220,10 @@ class DateFormatter extends BaseFormatter {
+@@ -165,6 +217,10 @@ class DateFormatter extends BaseFormatter {
      );
      this._dateTimeFormat = widgetOpts.dateFormat || "YYYY-MM-DD";
      this._timezone = timezone;
@@ -7159,7 +7156,7 @@ index 05365ad..4d01ca6 100644
    }
  
    public format(value: any): string {
-@@ -182,6 +241,12 @@ class DateFormatter extends BaseFormatter {
+@@ -182,6 +238,12 @@ class DateFormatter extends BaseFormatter {
      // Now `value` is a number
  
      const time = moment.tz(value * 1000, timezone);
@@ -7172,7 +7169,7 @@ index 05365ad..4d01ca6 100644
      return time.format(this._dateTimeFormat);
    }
  }
-@@ -278,6 +343,7 @@ const formatters: { [name: string]: typeof BaseFormatter } = {
+@@ -278,6 +340,7 @@ const formatters: { [name: string]: typeof BaseFormatter } = {
    Bool: BoolFormatter,
    Date: DateFormatter,
    DateTime: DateTimeFormatter,
