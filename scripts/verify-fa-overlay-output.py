@@ -12,13 +12,9 @@ from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIR = ROOT / "fa-overlay"
-SOURCE_COMMIT = "e22bcbe1f493e0b189dc6fc3f5b1bbf25aa2e7b7"
+SOURCE_COMMIT = "99685bf19c4b51738d32d36074d0d467934bbdd8"
 EXPECTED_SOURCES = [
-    "AliMalakoo/grist-core-fa arena/6e8fef8a-grist-core-fa 0675a35630aaa611921a8afa10ae8a79b1e5ed3d",
-    "AliMalakoo/grist-core-fa arena/5e4dcaa4-grist-core-fa e6605bbad90e59160f1a969e4a548ead3206dd49",
-    "AliMalakoo/grist-core-fa arena/f4d4ddb2-grist-core-fa 72dcb30b55cbcfbc5ebe6351d671532663284212",
-    "AliMalakoo/grist-core-fa arena/841565e7-grist-core-fa 32d99c2df8e5f30f88d3824bb529c4396494c354",
-    "AliMalakoo/grist-core-fa arena/799df675-grist-core-fa e22bcbe1f493e0b189dc6fc3f5b1bbf25aa2e7b7",
+    "AliMalakoo/grist-core-fa arena/afb19075-grist-core-fa 99685bf19c4b51738d32d36074d0d467934bbdd8",
 ]
 # Desktop-specific hooks, outside the Core overlay: the Vazirmatn typography from
 # arena/176071af-grist-desktop-fa, and the default-locale read in detectCurrentLang that makes a
@@ -141,8 +137,7 @@ def check_metadata() -> tuple[list[str], dict[str, str]]:
     missing_desktop = sorted(set(DESKTOP_HOOK_PATHS) - set(paths))
     if missing_desktop:
         fail(f"merged patch omits approved desktop-specific Core hooks: {missing_desktop[:10]}")
-    # This is a union of four selected overlay snapshots; the pinned latest snapshot is only one
-    # subset, so earlier selected snapshots legitimately contribute additional manifest paths.
+    # The pinned consolidated snapshot must be fully represented in the generated patch.
     missing_latest = sorted(set(source_paths) - set(paths))
     if missing_latest:
         fail(f"merged patch omits paths from the latest source snapshot: {missing_latest[:10]}")

@@ -1,8 +1,3 @@
-# AliMalakoo/grist-core-fa overlay snapshots included in this merged patch.
-# All source commits are descendants of fa@e799de03896a9e96e45672019fa0bbf2b00f25c8.
-# The source-order below is intentional: later source commits win on conflicting hunks.
-AliMalakoo/grist-core-fa arena/6e8fef8a-grist-core-fa 0675a35630aaa611921a8afa10ae8a79b1e5ed3d
-AliMalakoo/grist-core-fa arena/5e4dcaa4-grist-core-fa e6605bbad90e59160f1a969e4a548ead3206dd49
-AliMalakoo/grist-core-fa arena/f4d4ddb2-grist-core-fa 72dcb30b55cbcfbc5ebe6351d671532663284212
-AliMalakoo/grist-core-fa arena/841565e7-grist-core-fa 32d99c2df8e5f30f88d3824bb529c4396494c354
-AliMalakoo/grist-core-fa arena/799df675-grist-core-fa e22bcbe1f493e0b189dc6fc3f5b1bbf25aa2e7b7
+# Consolidated Persian overlay; three-way transferred from Core 6346baff to v1.7.23.
+# Desktop typography, generated-asset ignores and regression tests retained from v0.17.0.
+AliMalakoo/grist-core-fa arena/afb19075-grist-core-fa 99685bf19c4b51738d32d36074d0d467934bbdd8

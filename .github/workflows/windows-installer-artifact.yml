@@ -3,7 +3,7 @@ name: Windows installer artifact
 on:
   push:
     branches:
-      - arena/65b48b21-grist-desktop-fa
+      - arena/bdec31c2-grist-desktop-fa
     paths:
       - .gitattributes
       - .github/workflows/windows-installer-artifact.yml

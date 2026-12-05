@@ -4,7 +4,7 @@ name: Publish Windows release
 on:
   push:
     branches:
-      - arena/65b48b21-grist-desktop-fa
+      - arena/bdec31c2-grist-desktop-fa
     paths:
       - .github/workflows/publish-windows-release.yml
   workflow_dispatch:
@@ -16,7 +16,7 @@ on:
       version:
         description: New Grist Desktop release version (must not already exist)
         required: true
-        default: '0.17.0'
+        default: '0.18.0'
         type: string
 
 permissions:

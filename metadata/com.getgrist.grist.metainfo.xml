@@ -66,7 +66,7 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="0.17.0" date="2026-12-05">
+    <release version="0.18.0" date="2026-12-05">
       <description>
         <p>Updates to the newest Persian layer (arena/799df675-grist-core-fa): RTL grid geometry that keeps column frames left-to-right, a Jalali month calendar and a Jalali date field on published forms</p>
         <p>Keeps the earlier Persian work on top of it: Jalali date picker and typed-date parsing, hour grid in Day/Week views, Persian currency and weekday names, and the mirrored navigation panel</p>

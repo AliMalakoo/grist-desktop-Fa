@@ -6,4 +6,4 @@
 [submodule "fa-overlay"]
 	path = fa-overlay
 	url = https://github.com/AliMalakoo/grist-core-fa.git
-	branch = arena/799df675-grist-core-fa
+	branch = arena/afb19075-grist-core-fa
