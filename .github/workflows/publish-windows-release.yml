@@ -160,3 +160,5 @@ jobs:
             --title "Grist Desktop فارسی ${tag}" \
             --notes-file release-notes.md \
             --latest
+
+# Release request: Windows v0.18.0, verified build run 47548276157.
