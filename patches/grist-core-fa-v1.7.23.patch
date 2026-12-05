@@ -9660,7 +9660,7 @@ index cd4e91262..e1e120aa5 100644
    server: GristServer;
    pagePath: string;
 diff --git a/assets/locales/en.client.json b/assets/locales/en.client.json
-index 8eeddde4c..c167b8daa 100644
+index 8eeddde4c..443266aa4 100644
 --- a/assets/locales/en.client.json
 +++ b/assets/locales/en.client.json
 @@ -190,6 +190,7 @@
@@ -9712,6 +9712,20 @@ index 8eeddde4c..c167b8daa 100644
          "When the event ends. If empty, the event lasts as long as its start.": "When the event ends. If empty, the event lasts as long as its start.",
          "When the event starts.": "When the event starts.",
          "Whether the event lasts all day.": "Whether the event lasts all day."
+@@ -390,6 +401,13 @@
+         "You do not have edit access to this document": "You do not have edit access to this document",
+         "{{action}} Record Card": "{{action}} Record Card"
+     },
++    "DateTextBox": {
++        "Calendar": "Calendar",
++        "Follows the document language. Dates are always stored as real dates; only how they are shown and typed changes.": "Follows the document language. Dates are always stored as real dates; only how they are shown and typed changes.",
++        "Gregorian calendar": "Gregorian calendar",
++        "Jalali (Persian) calendar": "Jalali (Persian) calendar",
++        "Set for this column only; it overrides the document language.": "Set for this column only; it overrides the document language."
++    },
+     "DocHistory": {
+         "Activity": "Activity",
+         "Beta": "Beta",
 diff --git a/assets/locales/fa.client.json b/assets/locales/fa.client.json
 index 058b3425d..413d6d84f 100644
 --- a/assets/locales/fa.client.json
