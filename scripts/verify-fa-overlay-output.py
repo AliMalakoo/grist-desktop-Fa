@@ -20,8 +20,19 @@ EXPECTED_SOURCES = [
     "AliMalakoo/grist-core-fa arena/841565e7-grist-core-fa 32d99c2df8e5f30f88d3824bb529c4396494c354",
     "AliMalakoo/grist-core-fa arena/799df675-grist-core-fa e22bcbe1f493e0b189dc6fc3f5b1bbf25aa2e7b7",
 ]
-# Desktop-specific typography hook from arena/176071af-grist-desktop-fa, outside the Core overlay.
-DESKTOP_HOOK_PATHS = ["app/common/themes/Base.ts"]
+# Desktop-specific hooks, outside the Core overlay: the Vazirmatn typography from
+# arena/176071af-grist-desktop-fa, and the default-locale read in detectCurrentLang that makes a
+# fresh install open in Persian (preload exposes window.gristDesktopDefaultLocale).
+# Rebuilding the patch from the fa-overlay snapshot alone silently drops them, and the Windows
+# package verifier only notices after a full build, so pin them here.
+DESKTOP_HOOK_PATHS = [
+    "app/common/themes/Base.ts",
+    "app/client/lib/localization.ts",
+]
+DESKTOP_HOOK_MARKERS = {
+    "app/common/themes/Base.ts": "Vazirmatn",
+    "app/client/lib/localization.ts": "gristDesktopDefaultLocale",
+}
 PATCH = ROOT / "patches/grist-core-fa-v1.7.23.patch"
 PATHS_FILE = ROOT / "patches/grist-core-fa-v1.7.23.files.txt"
 HASHES_FILE = ROOT / "patches/grist-core-fa-v1.7.23.sha256"
@@ -111,6 +122,11 @@ def check_metadata() -> tuple[list[str], dict[str, str]]:
     missing_latest = sorted(set(source_paths) - set(paths))
     if missing_latest:
         fail(f"merged patch omits paths from the latest source snapshot: {missing_latest[:10]}")
+
+    for hook_path, marker in DESKTOP_HOOK_MARKERS.items():
+        hook_file = PATCH.parent.parent / "core" / hook_path
+        if hook_file.is_file() and marker not in hook_file.read_text(encoding="utf-8", errors="replace"):
+            fail(f"merged patch lost the desktop hook {marker!r} in {hook_path}")
 
     patch_paths: list[str] = []
     with PATCH.open(encoding="utf-8", errors="replace") as stream:
