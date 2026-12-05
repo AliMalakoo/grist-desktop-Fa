@@ -57,6 +57,30 @@ def read_paths(path: Path) -> list[str]:
     return rows
 
 
+def check_desktop_hook_markers() -> None:
+    """Fail when the patch no longer carries a desktop hook's edit.
+
+    Checked against the patch itself rather than the working tree: --metadata-only runs before
+    Core has been patched, and a marker missing from the patch is the mistake this exists to
+    catch. Sections are split on "diff --git a/<path>" so a marker only counts inside its own
+    file.
+    """
+    text = PATCH.read_text(encoding="utf-8", errors="replace")
+    sections = {}
+    current = None
+    for line in text.splitlines():
+        if line.startswith("diff --git a/"):
+            current = line[len("diff --git a/"):].split(" b/", 1)[0]
+            sections[current] = []
+        elif current is not None:
+            sections[current].append(line)
+    for hook_path, marker in DESKTOP_HOOK_MARKERS.items():
+        section = sections.get(hook_path)
+        if section is None:
+            fail(f"merged patch does not touch the desktop hook {hook_path}")
+        if not any(line.startswith("+") and marker in line for line in section):
+            fail(f"merged patch lost the desktop hook {marker!r} in {hook_path}")
+
 def check_source_pin() -> list[str]:
     try:
         actual = subprocess.check_output(
@@ -123,10 +147,7 @@ def check_metadata() -> tuple[list[str], dict[str, str]]:
     if missing_latest:
         fail(f"merged patch omits paths from the latest source snapshot: {missing_latest[:10]}")
 
-    for hook_path, marker in DESKTOP_HOOK_MARKERS.items():
-        hook_file = PATCH.parent.parent / "core" / hook_path
-        if hook_file.is_file() and marker not in hook_file.read_text(encoding="utf-8", errors="replace"):
-            fail(f"merged patch lost the desktop hook {marker!r} in {hook_path}")
+    check_desktop_hook_markers()
 
     patch_paths: list[str] = []
     with PATCH.open(encoding="utf-8", errors="replace") as stream:
