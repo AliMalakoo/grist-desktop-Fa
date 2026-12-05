@@ -44,7 +44,7 @@ jobs:
           # The explicit push request also works when this workflow is only present on this branch:
           # commit subject format is "Publish Grist Desktop FA vX.Y.Z from run RUN_ID".
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
-            commit_message="$(jq -r '.head_commit.message // ""' "$GITHUB_EVENT_PATH")"
+            commit_message="$(jq -r '(.head_commit.message // "") | split("\n")[0]' "$GITHUB_EVENT_PATH")"
             if [[ "$commit_message" =~ ^Publish\ Grist\ Desktop\ FA\ v([0-9]+\.[0-9]+\.[0-9]+)\ from\ run\ ([0-9]+)$ ]]; then
               release_version="${BASH_REMATCH[1]}"
               source_run_id="${BASH_REMATCH[2]}"
