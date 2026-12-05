@@ -79,7 +79,19 @@ jobs:
         run: yarn run electron:dir:win
 
       - name: Verify all overlay runtime files in the application package
-        run: node ./scripts/verify-fa-windows-package.js dist/win-unpacked
+        # The verifier writes its reason to stderr; surface it as an error annotation so the
+        # cause is readable from the API and the run summary without the raw log archive.
+        shell: pwsh
+        run: |
+          node ./scripts/verify-fa-windows-package.js dist/win-unpacked 2> verify-error.txt
+          if ($LASTEXITCODE -ne 0) {
+            $reason = (Get-Content verify-error.txt -Raw) -replace "%", "%25"
+            $reason = $reason -replace "`r?`n", "%0A"
+            if (-not $reason) { $reason = "verifier exited $LASTEXITCODE without a message" }
+            Write-Host "::error title=Overlay verification::$reason"
+            Get-Content verify-error.txt
+            exit 1
+          }
 
       - name: Build Windows x64 installer from the verified package
         run: yarn run electron:prepackaged:win
