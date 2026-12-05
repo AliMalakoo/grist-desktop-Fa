@@ -59,6 +59,22 @@ yarn run electron:preview
 yarn run electron
 ```
 
+The build includes the Persian UI, right-to-left layout, and Jalali calendar
+layer from the pinned `fa-overlay` submodule (branch
+`arena/799df675-grist-core-fa`). `yarn run setup` applies it automatically, and
+`yarn run build` checks/applies it before compiling. To use Persian, select
+**فارسی** under **Account/Settings → Language**; set a document's locale to
+`fa-IR` or enable the Jalali calendar in a Date/DateTime column's widget
+settings when needed.
+
+The current layer keeps the data grid's column geometry left-to-right (so the
+header, frozen columns and drag-to-select stay aligned) while the cells inside
+read right-to-left, draws a Jalali month on the calendar's single surface, and
+gives published forms a Jalali date field. It sits on top of the earlier Persian
+work: the Jalali date picker and typed dates, the Day/Week hour grid, Persian
+weekday names and digits, ریال/تومان currency labels, the `Time` column, and the
+mirrored navigation panel.
+
 ## Build as Flatpak (Linux) - additional steps
 
 Requirements: Flatpak and Flatpak Builder, plus Electron Builder.

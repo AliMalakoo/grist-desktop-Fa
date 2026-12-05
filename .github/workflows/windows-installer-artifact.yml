@@ -1,0 +1,111 @@
+name: Windows installer artifact
+
+on:
+  push:
+    branches:
+      - arena/65b48b21-grist-desktop-fa
+    paths:
+      - .gitattributes
+      - .github/workflows/windows-installer-artifact.yml
+      - .gitmodules
+      - core
+      - ext/app/electron/**
+      - ext/package.json
+      - fa-overlay
+      - metadata/com.getgrist.grist.metainfo.xml
+      - package.json
+      - patches/**
+      - scripts/**
+      - test/electron/**
+      - yarn.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Windows x64 installer
+    runs-on: windows-2022
+    env:
+      FORCE_COLOR: 1
+      GRIST_SKIP_EXT_AUTOSETUP: 1
+    steps:
+      - name: Set up bash association and stable line endings
+        run: |
+          git config --global core.autocrlf false
+          cmd /c assoc .sh=bashscript
+          cmd /c ftype bashscript="%ProgramFiles%\Git\bin\bash.exe" "%1"
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: yarn install --network-timeout 300000 --ignore-optional
+
+      - name: Check version metadata
+        id: version
+        run: |
+          node ./scripts/check-metainfo-version-matches.js
+          if ($LASTEXITCODE -ne 0) { throw "Version metadata check failed" }
+          $version = node -p "require('./package.json').version"
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Set up Grist for Windows
+        run: yarn run setup
+        env:
+          RUN_OS: windows-2022
+          RUN_ARCH: x64
+
+      - name: Verify all Persian overlay files before build
+        run: python ./scripts/verify-fa-overlay-output.py --core core
+
+      - name: Build Grist Desktop
+        run: yarn run build
+
+      - name: Verify all Persian overlay files after build
+        run: python ./scripts/verify-fa-overlay-output.py --core core
+
+      - name: Package verified Windows x64 application directory
+        run: yarn run electron:dir:win
+
+      - name: Verify all overlay runtime files in the application package
+        run: node ./scripts/verify-fa-windows-package.js dist/win-unpacked
+
+      - name: Build Windows x64 installer from the verified package
+        run: yarn run electron:prepackaged:win
+
+      - name: Install, inspect, and launch the final Windows installer
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $installDir = Join-Path $env:RUNNER_TEMP "grist-desktop-fa-$version-installed"
+          if (Test-Path $installDir) { Remove-Item -Recurse -Force $installDir }
+          $installer = Join-Path $PWD "dist/grist-desktop-$version-win-x64.exe"
+          if (!(Test-Path $installer)) { throw "Installer not found: $installer" }
+          $process = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Silent installer exited with code $($process.ExitCode)" }
+          node ./scripts/verify-fa-windows-package.js $installDir
+          $desktopExe = Join-Path $installDir 'Grist Desktop.exe'
+          if (!(Test-Path $desktopExe)) { throw "Installed executable not found: $desktopExe" }
+          $env:GRIST_DESKTOP_BIN = $desktopExe
+          $env:GRIST_PORT = '17478'
+          yarn run test:electron
+          if ($LASTEXITCODE -ne 0) { throw "Installed-app Persian UI smoke tests failed with exit code $LASTEXITCODE" }
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: grist-desktop-fa-${{ steps.version.outputs.version }}-windows-installer
+          path: dist/grist-desktop-${{ steps.version.outputs.version }}-win-x64.exe
+          if-no-files-found: error
+          retention-days: 14

@@ -44,7 +44,11 @@ const CDP_UNSUPPORTED = /getWindowForTarget|UnknownCommand/i;
   };
 })();
 
-const ELECTRON_BIN = require('electron');
+// When set, exercise the installed Windows/Linux/macOS app binary itself rather than the
+// development Electron executable and its build-tree entry point. This is used by the Windows
+// installer workflow so the locale smoke test covers the executable the user will install.
+const PACKAGED_APP_BIN = process.env.GRIST_DESKTOP_BIN ? path.resolve(process.env.GRIST_DESKTOP_BIN) : null;
+const ELECTRON_BIN = PACKAGED_APP_BIN || require('electron');
 const CHROMEDRIVER_BIN = require('chromedriver').path;
 const APP_ENTRY = path.join(REPO_ROOT, 'core/_build/ext/app/electron/main.js');
 
@@ -81,10 +85,15 @@ let _tmpDir = null;
 let _logFd = null;
 
 function ensureBinariesExist() {
-  for (const [label, p] of [['electron', ELECTRON_BIN],
-                             ['chromedriver', CHROMEDRIVER_BIN],
-                             ['app entry', APP_ENTRY]]) {
-    if (!fs.existsSync(p)) { throw new Error(`${label} not found at ${p}; run yarn build`); }
+  const required = [
+    ['Electron binary', ELECTRON_BIN],
+    ['chromedriver', CHROMEDRIVER_BIN],
+    ...(!PACKAGED_APP_BIN ? [['app entry', APP_ENTRY]] : []),
+  ];
+  for (const [label, p] of required) {
+    if (!fs.existsSync(p)) {
+      throw new Error(`${label} not found at ${p}${PACKAGED_APP_BIN ? '' : '; run yarn build'}`);
+    }
   }
 }
 
@@ -137,7 +146,7 @@ async function startDriver() {
     alert: 'ignore', beforeUnload: 'ignore', confirm: 'ignore',
     default: 'ignore', file: 'ignore', prompt: 'ignore',
   });
-  const electronArgs = [`app=${APP_ENTRY}`, '--no-sandbox'];
+  const electronArgs = PACKAGED_APP_BIN ? ['--no-sandbox'] : [`app=${APP_ENTRY}`, '--no-sandbox'];
   // Force X11 to use Xvfb DISPLAY rather than the host's Wayland session.
   if (process.platform === 'linux') { electronArgs.push('--ozone-platform=x11'); }
   opts.addArguments(...electronArgs);
@@ -149,12 +158,29 @@ async function startDriver() {
   service.setStdio(['ignore', _logFd, _logFd]);
   console.log(`[setup] chromedriver log: ${path.join(_tmpDir, 'chromedriver.log')}`);
 
-  const driver = await new Builder()
-    .forBrowser('chrome')
-    .withCapabilities(Capabilities.chrome())
-    .setChromeOptions(opts)
-    .setChromeService(service)
-    .build();
+  // Do not let the installed executable resolve modules from the build tree: this run is meant
+  // to prove the package is self-contained. Restore NODE_PATH for the test runner after ChromeDriver
+  // and its browser child have inherited the clean packaged-app environment.
+  const buildNodePath = process.env.NODE_PATH;
+  const buildCwd = process.cwd();
+  if (PACKAGED_APP_BIN) {
+    delete process.env.NODE_PATH;
+    process.chdir(path.dirname(PACKAGED_APP_BIN));
+  }
+  let driver;
+  try {
+    driver = await new Builder()
+      .forBrowser('chrome')
+      .withCapabilities(Capabilities.chrome())
+      .setChromeOptions(opts)
+      .setChromeService(service)
+      .build();
+  } finally {
+    if (PACKAGED_APP_BIN) {
+      process.chdir(buildCwd);
+      if (buildNodePath !== undefined) { process.env.NODE_PATH = buildNodePath; }
+    }
+  }
 
   mw.setDriver(driver);
   await waitForServer(`http://localhost:${PORT}`);

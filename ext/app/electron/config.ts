@@ -4,7 +4,6 @@ import * as fse from "fs-extra";
 import log from "app/server/lib/log";
 import * as packageJson from "ext/desktop.package.json";
 import * as path from "path";
-import { commonUrls } from "app/common/gristUrls";
 import { getAvailablePort } from "app/server/lib/serverUtils";
 import { Deps as WidgetRepositoryDeps } from "app/server/lib/WidgetRepository";
 
@@ -53,8 +52,15 @@ export async function loadConfig() {
   validateOrFallback(
     "GRIST_DESKTOP_USE_UPDATE",
     (useUpdate) => ["true", "false"].includes(useUpdate),
-    "true"
+    "false"
   )
+  validateOrFallback(
+    "GRIST_DEFAULT_LOCALE",
+    // grist-core accepts complete codes such as fa-IR or en-US; anything else would fall back to
+    // en-US without telling the user. earlyDefaults.ts sets fa-IR before this runs.
+    (locale) => /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(locale),
+    "fa-IR"
+  );
   validateOrFallback(
     "GRIST_DEFAULT_USERNAME",
     NO_VALIDATION,
@@ -117,9 +123,10 @@ export async function loadConfig() {
     path.join(electron.app.getPath("appData"), "landing.db")
   );
   validateOrFallback(
-    "GRIST_WIDGET_LIST_URL", // Related to plugins (Would have to be changed if local custom widgets are used?)
+    // The bundled catalog works offline. An explicitly configured remote catalog still wins.
+    "GRIST_WIDGET_LIST_URL",
     NO_VALIDATION,
-    commonUrls.gristLabsWidgetRepository
+    ""
   );
   // WidgetRepository captured this variable on import, before the default above was set.
   WidgetRepositoryDeps.STATIC_URL = process.env.GRIST_WIDGET_LIST_URL;
