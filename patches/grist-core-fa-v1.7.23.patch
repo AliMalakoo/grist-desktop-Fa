@@ -175,7 +175,7 @@ index e56292787..73d261ae4 100644
    // key while the section has focus) removes it. BaseView.selectedRows() returns [] by default,
    // which is why Delete does nothing on a calendar until we point it at the selected event.
 diff --git a/app/client/components/CalendarWrapper.ts b/app/client/components/CalendarWrapper.ts
-index cf746d44e..a7c18bc4b 100644
+index cf746d44e..1eb14f352 100644
 --- a/app/client/components/CalendarWrapper.ts
 +++ b/app/client/components/CalendarWrapper.ts
 @@ -1,7 +1,19 @@
@@ -199,7 +199,7 @@ index cf746d44e..a7c18bc4b 100644
  import { ColumnsToMap } from "app/plugin/CustomSectionAPI";
  
  import { Disposable, makeTestId, styled } from "grainjs";
-@@ -16,6 +28,42 @@ const testId = makeTestId("test-calendar-");
+@@ -16,6 +28,41 @@ const testId = makeTestId("test-calendar-");
  export type Perspective = "day" | "week" | "month";
  export const PERSPECTIVES: Perspective[] = ["day", "week", "month"];
  
@@ -233,7 +233,6 @@ index cf746d44e..a7c18bc4b 100644
 +  deleteEvent(rowId: number): void;
 +  clearEvents(): void;
 +
-+  // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- upstream EventObject resolves to any
 +  getEvent(rowId: number): EventObject | null | undefined;
 +  setSelected(rowId: number | null): void;
 +  setHiddenCounts(hiddenPerDay: Map<string, number>): void;
@@ -242,7 +241,7 @@ index cf746d44e..a7c18bc4b 100644
  /**
   * What CalendarWrapper asks Grist to do. The calendar knows only row ids and dates. Everything that
   * needs a document (is this editable, where is the cursor, write this row) goes through here.
-@@ -34,6 +82,9 @@ export interface CalendarHost extends Disposable {
+@@ -34,6 +81,9 @@ export interface CalendarHost extends Disposable {
    onDelete(rowId: number): void;
    // The grid now shows a different date range, so the host can draw what belongs in it.
    onNavigate(): void;
@@ -252,7 +251,7 @@ index cf746d44e..a7c18bc4b 100644
  }
  
  /**
-@@ -49,7 +100,7 @@ export interface CalendarHost extends Disposable {
+@@ -49,7 +99,7 @@ export interface CalendarHost extends Disposable {
   * Dropped from the old widget: TUI's form and detail popups with their key handling, the i18next
   * translation code, and a `mouseup` fix for stuck drags that relied on TUI v1 internals.
   */
@@ -261,7 +260,7 @@ index cf746d44e..a7c18bc4b 100644
    /**
     * Loads the TUI module (imports.js keeps one copy) and builds the calendar inside `container`.
     * Returns null if the host was disposed while the module was still loading. Named `load` rather
-@@ -75,14 +126,36 @@ export class CalendarWrapper extends Disposable {
+@@ -75,14 +125,36 @@ export class CalendarWrapper extends Disposable {
  
    // Hour-label format and grid start day follow the browser locale.
    private _timeFormat: TimeFormat = getLocaleTimeFormat();
@@ -299,7 +298,7 @@ index cf746d44e..a7c18bc4b 100644
    private constructor(
      Ctor: ToastUICalendarModule["Calendar"],
      private _tzDateCtor: ToastUICalendarModule["TZDate"],
-@@ -92,20 +165,33 @@ export class CalendarWrapper extends Disposable {
+@@ -92,20 +164,33 @@ export class CalendarWrapper extends Disposable {
      perspective: Perspective,
    ) {
      super();
@@ -341,7 +340,7 @@ index cf746d44e..a7c18bc4b 100644
        template: this._timeTemplates(),
        calendars: [{
          id: CALENDAR_NAME,
-@@ -117,7 +203,12 @@ export class CalendarWrapper extends Disposable {
+@@ -117,7 +202,12 @@ export class CalendarWrapper extends Disposable {
        }],
      });
      this._wireEvents();
@@ -354,7 +353,7 @@ index cf746d44e..a7c18bc4b 100644
        this._calendar.destroy();
        this._clearSelectionOverlay();
      });
-@@ -137,10 +228,32 @@ export class CalendarWrapper extends Disposable {
+@@ -137,10 +227,32 @@ export class CalendarWrapper extends Disposable {
     */
    public capsEventsPerDay(): boolean { return this._calendar.getViewName() !== "month"; }
  
@@ -389,7 +388,7 @@ index cf746d44e..a7c18bc4b 100644
  
    /**
     * The date range the grid currently shows, in milliseconds, with both ends included.
-@@ -149,8 +262,17 @@ export class CalendarWrapper extends Disposable {
+@@ -149,8 +261,17 @@ export class CalendarWrapper extends Disposable {
     * otherwise an event later in that day would count as out of view. We stretch a copy, because TUI
     * may hand back its own range-end object, and changing that would push the window forward on
     * every call.
@@ -407,7 +406,7 @@ index cf746d44e..a7c18bc4b 100644
      const end = this._calendar.getDateRangeEnd().toDate();
      end.setHours(23, 59, 59, 999);
      return { fromMs: this._calendar.getDateRangeStart().getTime(), toMs: end.getTime() };
-@@ -160,22 +282,71 @@ export class CalendarWrapper extends Disposable {
+@@ -160,22 +281,71 @@ export class CalendarWrapper extends Disposable {
  
    public setTheme() { this._calendar.setTheme(this._calendarTheme()); }
  
@@ -480,7 +479,7 @@ index cf746d44e..a7c18bc4b 100644
      // The host draws whatever entered the new range, so the accent goes on afterwards. It has to be
      // painted again even for an event that stayed on screen: month view accents a single-day event
      // through its fill, while day and week views use its border.
-@@ -191,17 +362,39 @@ export class CalendarWrapper extends Disposable {
+@@ -191,17 +361,39 @@ export class CalendarWrapper extends Disposable {
      this._calendar.setOptions({ week: { eventView: allDayOnly ? ["allday"] : true } });
    }
  
@@ -522,7 +521,7 @@ index cf746d44e..a7c18bc4b 100644
      this._repaintSelected();
    }
  
-@@ -213,9 +406,12 @@ export class CalendarWrapper extends Disposable {
+@@ -213,9 +405,12 @@ export class CalendarWrapper extends Disposable {
      this._calendar.clear();
    }
  
@@ -537,7 +536,7 @@ index cf746d44e..a7c18bc4b 100644
    }
  
    /**
-@@ -253,10 +449,14 @@ export class CalendarWrapper extends Disposable {
+@@ -253,10 +448,14 @@ export class CalendarWrapper extends Disposable {
    public updateTitle() {
      const cal = this._calendar;
      const view = cal.getViewName();
@@ -553,7 +552,7 @@ index cf746d44e..a7c18bc4b 100644
          weekday: "short", day: "numeric", month: "short", year: "numeric",
        });
      } else if (view === "week") {
-@@ -268,13 +468,165 @@ export class CalendarWrapper extends Disposable {
+@@ -268,13 +467,165 @@ export class CalendarWrapper extends Disposable {
          { day: "numeric" } :
          (sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
        const endFmt: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
@@ -721,7 +720,7 @@ index cf746d44e..a7c18bc4b 100644
    // Paints (or unpaints) an event with the primary color. The accent is normally the left border,
    // but a single-day month event has none (dot or filled bar), so there we tint the fill.
    // Passing the full color set in one updateEvent is what makes TUI repaint; a lone change does not.
-@@ -301,6 +653,25 @@ export class CalendarWrapper extends Disposable {
+@@ -301,6 +652,25 @@ export class CalendarWrapper extends Disposable {
      if (this._selectedId !== null) { this._paint(this._selectedId, true); }
    }
  
@@ -747,7 +746,7 @@ index cf746d44e..a7c18bc4b 100644
    private _wireEvents() {
      const cal = this._calendar;
  
-@@ -330,17 +701,34 @@ export class CalendarWrapper extends Disposable {
+@@ -330,17 +700,34 @@ export class CalendarWrapper extends Disposable {
      // from that popup's Save button) when a grid drag completes; it carries the dragged start/end
      // and all-day flag, which is all we need to seed the new row.
      cal.on("selectDateTime", async ({ start, end, isAllday }) => {
@@ -785,7 +784,7 @@ index cf746d44e..a7c18bc4b 100644
      cal.on("beforeDeleteEvent", event => this._host.onDelete(Number(event.id)));
  
      // Clear leftover grid selections, mirroring the upstream workaround for nhn/tui.calendar#1300.
-@@ -423,10 +811,68 @@ export class CalendarWrapper extends Disposable {
+@@ -423,10 +810,68 @@ export class CalendarWrapper extends Disposable {
    // they agree. The drag-selection label can't be templated, so it's hidden via CSS and redrawn as
    // an overlay in _syncSelectionOverlay to match.
    private _timeTemplates(): NonNullable<Options["template"]> {
@@ -855,7 +854,7 @@ index cf746d44e..a7c18bc4b 100644
    }
  
    // True when this event occupies a single day in month view. Such events render as a dot (timed) or
-@@ -450,8 +896,11 @@ export class CalendarWrapper extends Disposable {
+@@ -450,8 +895,11 @@ export class CalendarWrapper extends Disposable {
      // day. Reading the date off the DOM would mean parsing its text, which varies by locale.
      const start = this._calendar.getDateRangeStart().toDate();
      headers.forEach((header, index) => {
@@ -869,10 +868,11 @@ index cf746d44e..a7c18bc4b 100644
        const hidden = this._hiddenPerDay.get(`${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`);
        const existing = header.querySelector(`.${cssHiddenCount.className}`);
        const text = hidden ? t("+{{count}} more", { count: hidden }) : "";
-@@ -508,6 +957,47 @@ export class CalendarWrapper extends Disposable {
+@@ -508,6 +956,48 @@ export class CalendarWrapper extends Disposable {
      this._selectionLabels.forEach(el => el.remove());
      this._selectionLabels = [];
    }
++
 +  /**
 +   * Puts the hour grid at the opening hour once TUI has drawn it, and keeps it there.
 +   *
@@ -1675,10 +1675,18 @@ index 36a14e2ff..a44ceecd9 100644
                placement: "top-end",
              });
 diff --git a/app/client/components/GridView.ts b/app/client/components/GridView.ts
-index a468e9119..5b3a23413 100644
+index a468e9119..a4253297a 100644
 --- a/app/client/components/GridView.ts
 +++ b/app/client/components/GridView.ts
-@@ -1311,12 +1311,17 @@ export default class GridView extends BaseView {
+@@ -84,7 +84,6 @@ import _ from "underscore";
+ 
+ // Disable member-ordering linting temporarily, so that it's easier to review the conversion to
+ // typescript. It would be reasonable to reorder methods and re-enable this lint check.
+-/* eslint-disable @typescript-eslint/member-ordering */
+ 
+ const t = makeT("GridView");
+ 
+@@ -1311,12 +1310,17 @@ export default class GridView extends BaseView {
     **/
    protected getMousePosCol(mouseX: number) {
      const scrollLeft = this.scrollLeft();
@@ -1699,7 +1707,7 @@ index a468e9119..5b3a23413 100644
      // Total width of frozen columns (if zero, no frozen column set)
      const frozenWidth = this.frozenWidth.peek();
      // Frozen columns can be scrolled also, but not more then frozenOffset.
-@@ -1336,6 +1341,17 @@ export default class GridView extends BaseView {
+@@ -1336,6 +1340,17 @@ export default class GridView extends BaseView {
      return this.colRightOffsets.peek().getIndex(scrollX);
    }
  
@@ -1717,7 +1725,7 @@ index a468e9119..5b3a23413 100644
    // Used for styling the paste data the same way the col/row is styled in the GridView.
    protected _getRowStyle(rowIndex: number) {
      return { height: this.scrolly.rowOffsetTree.getValue(rowIndex) + "px" };
-@@ -1483,6 +1499,15 @@ export default class GridView extends BaseView {
+@@ -1483,6 +1498,15 @@ export default class GridView extends BaseView {
  
        this.scrollPane =
          dom("div.grid_view_data.gridview_data_scroll.show_scrollbar",
@@ -1733,7 +1741,7 @@ index a468e9119..5b3a23413 100644
            kd.scrollChildIntoView(this.visibleRowIndex),
            dom.onDispose(() => {
            // Save the previous scroll values to the section.
-@@ -1496,8 +1521,10 @@ export default class GridView extends BaseView {
+@@ -1496,8 +1520,10 @@ export default class GridView extends BaseView {
              dom("div.gridview_corner_spacer"),
  
              this.header = dom("div.gridview_data_header.flexhbox", // main header, flexbox floats contents onto a line
@@ -1744,7 +1752,7 @@ index a468e9119..5b3a23413 100644
                  dom.style("minWidth", "100%"),
                  kd.foreach(v.viewFields(), (field: ViewFieldRec) => {
                    const canRename = ko.pureComputed(() => !field.column().disableEditData());
-@@ -1748,6 +1775,7 @@ export default class GridView extends BaseView {
+@@ -1748,6 +1774,7 @@ export default class GridView extends BaseView {
            kd.toggleClass("selected", () => this.cellSelector.isRowSelected(row._index()!)),
          ),
          dom("div.record",
@@ -3643,7 +3651,7 @@ index 5fd0fac81..2a885a62a 100644
        }
  
 diff --git a/app/client/models/DocModel.ts b/app/client/models/DocModel.ts
-index e3a486db7..a77c48704 100644
+index e3a486db7..208153a36 100644
 --- a/app/client/models/DocModel.ts
 +++ b/app/client/models/DocModel.ts
 @@ -37,6 +37,7 @@ import { KoSaveableObservable } from "app/client/models/modelUtil";
@@ -3663,7 +3671,7 @@ index e3a486db7..a77c48704 100644
 +    // behind cell input and pasting. Keep the shared preference in step with the document.
 +    const docLocale = ko.pureComputed(() => this.docInfoRow.documentSettingsJson()?.locale);
 +    setJalaliDocLocale(docLocale());
-+    this.autoDispose(docLocale.subscribe((locale) => setJalaliDocLocale(locale)));
++    this.autoDispose(docLocale.subscribe(locale => setJalaliDocLocale(locale)));
 +
      // An observable array of all tables, sorted by tableId, with no exclusions.
      this.allTables = this.autoDispose(this._createAllTablesArray());
@@ -5084,7 +5092,7 @@ index 000000000..a8a6c5c03
 +`);
 diff --git a/app/client/ui/JalaliDatePicker.ts b/app/client/ui/JalaliDatePicker.ts
 new file mode 100644
-index 000000000..398faa4df
+index 000000000..c8f20c940
 --- /dev/null
 +++ b/app/client/ui/JalaliDatePicker.ts
 @@ -0,0 +1,440 @@
@@ -5152,16 +5160,16 @@ index 000000000..398faa4df
 +  }
 +
 +  private get _num(): (text: string) => string {
-+    return this._options.persianDigits === false ? (t) => t : toPersianDigits;
++    return this._options.persianDigits === false ? t => t : toPersianDigits;
 +  }
 +
 +  public getDom(): HTMLElement {
 +    return cssPicker(
 +      // The calendar lives inside the cell editor's popup; without this, a click on it would be
 +      // an "outside" click and the editor would close before the click lands.
-+      dom.on("mousedown", (e) => e.stopPropagation()),
-+      dom.on("click", (e) => e.stopPropagation()),
-+      dom.on("dblclick", (e) => e.stopPropagation()),
++      dom.on("mousedown", e => e.stopPropagation()),
++      dom.on("click", e => e.stopPropagation()),
++      dom.on("dblclick", e => e.stopPropagation()),
 +      dom.onKeyDown({
 +        Escape: () => this._options.onClose(),
 +        Enter: () => this._pick(this._view.get()),
@@ -5172,7 +5180,7 @@ index 000000000..398faa4df
 +        PageUp: () => this._shiftMonths(-1),
 +        PageDown: () => this._shiftMonths(1),
 +      }),
-+      {tabIndex: "-1"},
++      { tabIndex: "-1" },
 +      this._buildHeader(),
 +      this._buildWeekdays(),
 +      dom.domComputed((use) => {
@@ -5183,11 +5191,11 @@ index 000000000..398faa4df
 +        }
 +      }),
 +      cssFooter(
-+        cssFooterBtn({type: "button"},
++        cssFooterBtn({ type: "button" },
 +          dom.text("امروز"),
 +          dom.on("click", () => this._pick(jalaliToday())),
 +        ),
-+        cssFooterBtn(cssFooterBtn.cls("-secondary"), {type: "button"},
++        cssFooterBtn(cssFooterBtn.cls("-secondary"), { type: "button" },
 +          dom.text("بستن"),
 +          dom.on("click", () => this._options.onClose()),
 +        ),
@@ -5201,7 +5209,7 @@ index 000000000..398faa4df
 +  }
 +
 +  private _moveDay(days: number) {
-+    let {jy, jm, jd} = this._view.get();
++    let { jy, jm, jd } = this._view.get();
 +    jd += days;
 +    while (jd < 1) {
 +      jm -= 1;
@@ -5213,20 +5221,20 @@ index 000000000..398faa4df
 +      jm += 1;
 +      if (jm > 12) { jm = 1; jy += 1; }
 +    }
-+    this._view.set({jy, jm, jd});
++    this._view.set({ jy, jm, jd });
 +  }
 +
 +  private _shiftMonths(count: number) {
 +    const j = this._view.get();
 +    const total = j.jy * 12 + (j.jm - 1) + count;
-+    this._view.set({jy: Math.floor(total / 12), jm: positiveMod(total, 12) + 1, jd: 1});
++    this._view.set({ jy: Math.floor(total / 12), jm: positiveMod(total, 12) + 1, jd: 1 });
 +  }
 +
 +  private _buildHeader(): DomContents {
 +    return cssHeader(
 +      cssNavBtn("ArrowLeft", "یک سال قبل", () => this._shiftMonths(-12), true),
 +      cssNavBtn("ArrowLeft", "ماه قبل", () => this._shiftMonths(-1)),
-+      cssTitle({type: "button", title: "انتخاب ماه و سال"},
++      cssTitle({ type: "button", title: "انتخاب ماه و سال" },
 +        dom.text((use) => {
 +          const j = use(this._view);
 +          return `${JALALI_MONTHS_FA[j.jm - 1]} ${this._num(String(j.jy))}`;
@@ -5244,7 +5252,7 @@ index 000000000..398faa4df
 +
 +  private _buildWeekdays(): DomContents {
 +    return cssWeekRow(
-+      JALALI_WEEKDAYS_SHORT_FA.map((name) => cssWeekDay(name)),
++      JALALI_WEEKDAYS_SHORT_FA.map(name => cssWeekDay(name)),
 +    );
 +  }
 +
@@ -5261,13 +5269,13 @@ index 000000000..398faa4df
 +          cells.push(cssDaySpacer());
 +        }
 +        for (let day = 1; day <= len; day++) {
-+          const j: JalaliDate = {jy: view.jy, jm: view.jm, jd: day};
++          const j: JalaliDate = { jy: view.jy, jm: view.jm, jd: day };
 +          cells.push(
-+            cssDay({type: "button"},
++            cssDay({ type: "button" },
 +              dom.text(this._num(String(day))),
 +              cssDay.cls("-today", today.jy === j.jy && today.jm === j.jm && today.jd === j.jd),
 +              cssDay.cls("-selected", Boolean(selected) &&
-+                selected!.jy === j.jy && selected!.jm === j.jm && selected!.jd === j.jd),
++              selected!.jy === j.jy && selected!.jm === j.jm && selected!.jd === j.jd),
 +              dom.on("click", () => this._pick(j)),
 +            ),
 +          );
@@ -5282,12 +5290,12 @@ index 000000000..398faa4df
 +    return cssMonthGrid(
 +      JALALI_MONTHS_FA.map((name, i) => {
 +        const jm = i + 1;
-+        return cssCell({type: "button"},
++        return cssCell({ type: "button" },
 +          dom.text(name),
 +          cssCell.cls("-selected", current.jm === jm),
 +          dom.on("click", () => {
 +            const j = this._view.get();
-+            this._view.set({jy: j.jy, jm, jd: Math.min(j.jd, jalaliMonthLength(j.jy, jm))});
++            this._view.set({ jy: j.jy, jm, jd: Math.min(j.jd, jalaliMonthLength(j.jy, jm)) });
 +            this._panel.set("days");
 +          }),
 +        );
@@ -5304,12 +5312,12 @@ index 000000000..398faa4df
 +      cssYearNav(
 +        cssNavBtn("ArrowLeft", "سال‌های گذشته", () => this._page.set(this._page.get() - 1)),
 +        cssYearInput(
-+          {type: "text", placeholder: "سال", enterKeyHint: "search"},
++          { type: "text", placeholder: "سال", enterKeyHint: "search" },
 +          dom.on("keydown", (e) => {
 +            if (e.key !== "Enter") { return; }
 +            const value = parseInt(toLatinDigits(String((e.target as HTMLInputElement).value)), 10);
 +            if (Number.isFinite(value)) {
-+              this._view.set({...this._view.get(), jy: value});
++              this._view.set({ ...this._view.get(), jy: value });
 +              this._panel.set("days");
 +            }
 +          }),
@@ -5317,11 +5325,11 @@ index 000000000..398faa4df
 +        cssNavBtn("ArrowRight", "سال‌های آینده", () => this._page.set(this._page.get() + 1)),
 +      ),
 +      cssYearGrid(
-+        years.map((jy) => cssCell({type: "button"},
++        years.map(jy => cssCell({ type: "button" },
 +          dom.text(this._num(String(jy))),
 +          cssCell.cls("-selected", current.jy === jy),
 +          dom.on("click", () => {
-+            this._view.set({...this._view.get(), jy});
++            this._view.set({ ...this._view.get(), jy });
 +            this._panel.set("days");
 +          }),
 +        )),
@@ -5346,7 +5354,7 @@ index 000000000..398faa4df
 +
 +function cssNavBtn(iconName: IconName, label: string, onClick: () => void, double?: boolean) {
 +  return cssNav(cssNav.cls("-double", Boolean(double)),
-+    {type: "button", title: label, "aria-label": label},
++    { "type": "button", "title": label, "aria-label": label },
 +    icon(iconName),
 +    dom.on("click", onClick),
 +  );
@@ -7176,7 +7184,7 @@ index ace277b4e..d9b59a8d1 100644
          // Close if clicking into the background. (The default modal's behavior for this isn't
          // triggered because our content covers the whole screen.)
 diff --git a/app/client/widgets/DateEditor.ts b/app/client/widgets/DateEditor.ts
-index 49b75d29f..734bf9a1f 100644
+index 49b75d29f..ce50abad8 100644
 --- a/app/client/widgets/DateEditor.ts
 +++ b/app/client/widgets/DateEditor.ts
 @@ -1,9 +1,20 @@
@@ -7339,7 +7347,7 @@ index 49b75d29f..734bf9a1f 100644
 +  /** Formats a Jalali date with this column's own format, e.g. "۱۴۰۵-۰۹-۰۶". */
 +  private _formatJalali(j: JalaliDate): string {
 +    const weekday = jalaliWeekdayIndex(j.jy, j.jm, j.jd);
-+    const {date} = splitDateFormat(this.safeFormat);
++    const { date } = splitDateFormat(this.safeFormat);
 +    return formatJalaliDatePart(j, weekday, date, jalaliFormatOptions());
 +  }
 +
@@ -7352,7 +7360,7 @@ index 49b75d29f..734bf9a1f 100644
      }
 +    const text = this.textInput.value;
 +    if (!text) { return null; }
-+    const timestamp = parseDate(text, {dateFormat: this.safeFormat, timezone: this.timezone, jalali: true});
++    const timestamp = parseDate(text, { dateFormat: this.safeFormat, timezone: this.timezone, jalali: true });
 +    if (timestamp === null) { return null; }
 +    const time = moment.tz(timestamp * 1000, this.timezone);
 +    return gregorianToJalali(time.year(), time.month() + 1, time.date());
@@ -8345,10 +8353,10 @@ index 74f5de2a6..9d7657c60 100644
  }
 diff --git a/app/common/jalali.ts b/app/common/jalali.ts
 new file mode 100644
-index 000000000..83114cd87
+index 000000000..5815b0fd9
 --- /dev/null
 +++ b/app/common/jalali.ts
-@@ -0,0 +1,827 @@
+@@ -0,0 +1,825 @@
 +/**
 + * Support for the Jalali calendar (هجری شمسی), the Persian solar calendar used in Iran and
 + * Afghanistan, in the parts of Grist that show and accept dates:
@@ -8491,13 +8499,13 @@ index 000000000..83114cd87
 +  // ...and in the Gregorian calendar, up to the year gy.
 +  const leapG = truncDiv(gy, 4) - truncDiv((truncDiv(gy, 100) + 1) * 3, 4) - 150;
 +  const march = 20 + leapJ - leapG;
-+  if (!withLeap) { return {leap: 0, gy, march}; }
++  if (!withLeap) { return { leap: 0, gy, march }; }
 +
 +  // How many years have passed since the last leap year.
 +  if (jump - n < 6) { n = n - jump + truncDiv(jump + 4, 33) * 33; }
 +  let leap = truncMod(truncMod(n + 1, 33) - 1, 4);
 +  if (leap === -1) { leap = 4; }
-+  return {leap, gy, march};
++  return { leap, gy, march };
 +}
 +
 +/** Proleptic Gregorian date to Julian day number (the noon-based JDN of the date). */
@@ -8516,7 +8524,7 @@ index 000000000..83114cd87
 +  const gd = truncDiv(truncMod(i, 153), 5) + 1;
 +  const gm = truncMod(truncDiv(i, 153), 12) + 1;
 +  const gy = truncDiv(j, 1461) - 100100 + truncDiv(8 - gm, 6);
-+  return {gy, gm, gd};
++  return { gy, gm, gd };
 +}
 +
 +export function jalaliToJdn(jy: number, jm: number, jd: number): number {
@@ -8530,7 +8538,7 @@ index 000000000..83114cd87
 +
 +/** Julian day number to Jalali date. Throws for days outside the supported range. */
 +export function jdnToJalali(jdn: number): JalaliDate {
-+  const {gy} = jdnToGregorian(jdn);
++  const { gy } = jdnToGregorian(jdn);
 +  let jy = gy - 621;
 +  const r = jalCal(jy);
 +  if (!r) { throw new Error(`Unsupported Jalali year: ${jy}`); }
@@ -8540,7 +8548,7 @@ index 000000000..83114cd87
 +  let jd: number;
 +  if (k >= 0) {
 +    if (k <= 185) {
-+      return {jy, jm: 1 + truncDiv(k, 31), jd: truncMod(k, 31) + 1};
++      return { jy, jm: 1 + truncDiv(k, 31), jd: truncMod(k, 31) + 1 };
 +    }
 +    k -= 186;
 +  } else {
@@ -8550,7 +8558,7 @@ index 000000000..83114cd87
 +  }
 +  jm = 7 + truncDiv(k, 30);
 +  jd = truncMod(k, 30) + 1;
-+  return {jy, jm, jd};
++  return { jy, jm, jd };
 +}
 +
 +export function gregorianToJalali(gy: number, gm: number, gd: number): JalaliDate {
@@ -8617,7 +8625,7 @@ index 000000000..83114cd87
 +
 +/** Replace ASCII digits with Persian digits. */
 +export function toPersianDigits(text: string): string {
-+  return text.replace(/\d/g, (d) => PERSIAN_DIGITS[Number(d)]);
++  return text.replace(/\d/g, d => PERSIAN_DIGITS[Number(d)]);
 +}
 +
 +// ---------------------------------------------------------------------------
@@ -8863,7 +8871,7 @@ index 000000000..83114cd87
 +
 +/** The format options Grist uses for Jalali dates, with room to override any of them. */
 +export function jalaliFormatOptions(extra: JalaliFormatOptions = {}): JalaliFormatOptions {
-+  return {digits: JALALI_PERSIAN_DIGITS ? "persian" : "latin", monthNames: "fa", weekdayNames: "fa", ...extra};
++  return { digits: JALALI_PERSIAN_DIGITS ? "persian" : "latin", monthNames: "fa", weekdayNames: "fa", ...extra };
 +}
 +
 +/** Formats just the date tokens of `format`, using Jalali values. */
@@ -8893,7 +8901,7 @@ index 000000000..83114cd87
 +    return null;
 +  }
 +  if (!isConvertibleJalaliYear(j.jy)) { return null; }
-+  const {date, time, joiner} = splitDateFormat(format);
++  const { date, time, joiner } = splitDateFormat(format);
 +  const weekday = positiveMod(jalaliWeekdayIndex(j.jy, j.jm, j.jd) + (opts.weekdayOffset || 0), 7);
 +  const datePart = formatJalaliDatePart(j, weekday, date, opts);
 +  const timePart = time ? m.format(time) : "";
@@ -8947,7 +8955,6 @@ index 000000000..83114cd87
 +  return best;
 +}
 +
-+
 +/** Words that may follow a Jalali date without making it something else, e.g. "1405 ه.ش". */
 +function isJalaliQualifier(word: string): boolean {
 +  const flat = word.replace(/[\s.]/g, "");
@@ -8963,17 +8970,17 @@ index 000000000..83114cd87
 +  // A number over 31 cannot be a month or a day, so it is the year whatever the column's format
 +  // claims -- which is what lets "1405/9/6" be understood in a MM/DD/YYYY column, and "6/9/1405"
 +  // in a DD/MM/YYYY one.
-+  const yearIndex = nums.findIndex((n) => n > 31);
++  const yearIndex = nums.findIndex(n => n > 31);
 +  if (yearIndex >= 0) {
 +    const year = nums[yearIndex];
-+    const rest = nums.filter((n) => n !== year);
-+    if (yearIndex === 0) { return {jy: year, jm: rest[0], jd: rest[1]}; }
++    const rest = nums.filter(n => n !== year);
++    if (yearIndex === 0) { return { jy: year, jm: rest[0], jd: rest[1] }; }
 +    // Year last: only the format can say which of the first two numbers is the month.
-+    return order === "DMY" ? {jy: year, jm: rest[1], jd: rest[0]} : {jy: year, jm: rest[0], jd: rest[1]};
++    return order === "DMY" ? { jy: year, jm: rest[1], jd: rest[0] } : { jy: year, jm: rest[0], jd: rest[1] };
 +  }
-+  if (order === "MDY") { return {jy: c, jm: a, jd: b}; }
-+  if (order === "DMY") { return {jy: c, jm: b, jd: a}; }
-+  return {jy: a, jm: b, jd: c};
++  if (order === "MDY") { return { jy: c, jm: a, jd: b }; }
++  if (order === "DMY") { return { jy: c, jm: b, jd: a }; }
++  return { jy: a, jm: b, jd: c };
 +}
 +
 +/**
@@ -9048,7 +9055,7 @@ index 000000000..83114cd87
 +      return null;
 +    }
 +  } else if (nums.length >= 3) {
-+    ({jy, jm, jd} = pickYearMonthDay(nums.slice(0, 3), dateFormatOrder(dateFormat)));
++    ({ jy, jm, jd } = pickYearMonthDay(nums.slice(0, 3), dateFormatOrder(dateFormat)));
 +  } else if (nums.length === 2) {
 +    const [a, b] = nums;
 +    if (a > 31 || b > 31) {
@@ -9070,8 +9077,7 @@ index 000000000..83114cd87
 +    } else {
 +      // A month and a day, in the order the format suggests; the year is this year.
 +      const order = dateFormatOrder(dateFormat);
-+      if (order === "DMY") { jd = a; jm = b; }
-+      else { jm = a; jd = b; }
++      if (order === "DMY") { jd = a; jm = b; } else { jm = a; jd = b; }
 +      jy = today.jy;
 +      yearGuessed = true;
 +    }
@@ -9101,7 +9107,7 @@ index 000000000..83114cd87
 +  // Out of the plausible Jalali range means it was a Gregorian date after all.
 +  if (jy < MIN_PLAUSIBLE_JALALI_YEAR || jy > MAX_PLAUSIBLE_JALALI_YEAR) { return null; }
 +
-+  return {jy, jm, jd, yearGuessed, monthGuessed, dayGuessed, time};
++  return { jy, jm, jd, yearGuessed, monthGuessed, dayGuessed, time };
 +}
 +
 +/**
@@ -9174,7 +9180,7 @@ index 000000000..83114cd87
 +  const total = (j.jy * 12 + (j.jm - 1)) + months;
 +  const jy = Math.floor(total / 12);
 +  const jm = positiveMod(total, 12) + 1;
-+  return {jy, jm, jd: Math.min(j.jd, jalaliMonthLength(jy, jm))};
++  return { jy, jm, jd: Math.min(j.jd, jalaliMonthLength(jy, jm)) };
 +}
 diff --git a/app/common/parseDate.ts b/app/common/parseDate.ts
 index 4543c09b5..2567d6a75 100644
