@@ -50,7 +50,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: yarn install --network-timeout 300000 --ignore-optional
+        run: yarn install --frozen-lockfile --network-timeout 300000 --ignore-optional
 
       - name: Check version metadata
         id: version
