@@ -8,7 +8,7 @@ OVERLAY_DIR="$ROOT_DIR/fa-overlay"
 PATCH_FILE="$ROOT_DIR/patches/grist-core-fa-v1.7.23.patch"
 VERIFY_SCRIPT="$ROOT_DIR/scripts/verify-fa-overlay-output.py"
 EXPECTED_CORE_COMMIT="b6eb2f03fe4e9c04d4b17a68c041d429474a92bb"
-EXPECTED_OVERLAY_COMMIT="99685bf19c4b51738d32d36074d0d467934bbdd8"
+EXPECTED_OVERLAY_COMMIT="331f5ce143ee04e75442e441fa6b12c58b50bed5"
 
 if [[ ! -f "$PATCH_FILE" ]]; then
   echo "Merged Persian Grist patch is missing: $PATCH_FILE" >&2

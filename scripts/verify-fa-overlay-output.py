@@ -12,9 +12,9 @@ from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIR = ROOT / "fa-overlay"
-SOURCE_COMMIT = "99685bf19c4b51738d32d36074d0d467934bbdd8"
+SOURCE_COMMIT = "331f5ce143ee04e75442e441fa6b12c58b50bed5"
 EXPECTED_SOURCES = [
-    "AliMalakoo/grist-core-fa arena/afb19075-grist-core-fa 99685bf19c4b51738d32d36074d0d467934bbdd8",
+    "AliMalakoo/grist-core-fa arena/afb19075-grist-core-fa 331f5ce143ee04e75442e441fa6b12c58b50bed5",
 ]
 # Desktop-specific hooks, outside the Core overlay: the Vazirmatn typography from
 # arena/176071af-grist-desktop-fa, and the default-locale read in detectCurrentLang that makes a

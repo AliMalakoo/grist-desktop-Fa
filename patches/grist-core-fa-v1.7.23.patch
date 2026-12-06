@@ -774,7 +774,7 @@ index 5065470cf1eccd9c75d8f5e8f15cd73c31db573d..a9aeb019ef3c321e829d1ed6dcb12d25
              dom.cls("disabled", use => use(this.cursor.rowIndex)! >= this.viewData.all().length - 1),
            ),
 diff --git a/app/client/components/FormRenderer.ts b/app/client/components/FormRenderer.ts
-index bf845eccdf6e0c19ac19f92f450b8b47f6c71b05..f455c6cefdfee33cd06c249b8609ac19e60145e5 100644
+index bf845eccdf6e0c19ac19f92f450b8b47f6c71b05..c7b753b459fd0718593881613d6ea02f990f40cc 100644
 --- a/app/client/components/FormRenderer.ts
 +++ b/app/client/components/FormRenderer.ts
 @@ -3,12 +3,15 @@ import { bindMarkdown } from "app/client/components/Forms/styles";
@@ -842,7 +842,7 @@ index bf845eccdf6e0c19ac19f92f450b8b47f6c71b05..f455c6cefdfee33cd06c249b8609ac19
 +      hasTime ? css.textInput({ "type": "time", "aria-label": "ساعت" },
 +        dom.prop("value", this._jalaliTime),
 +        dom.on("input", (_ev, elem) => this._jalaliTime.set(elem.value))) : null,
-+      dom("input", { type: "hidden", name: this.name() },
++      dom("input", { "type": "hidden", "name": this.name(), "data-grist-type": hasTime ? "DateTime" : "Date" },
 +        dom.prop("value", (use) => {
 +          const j = parseJalaliDateString(use(this._jalaliDate));
 +          if (!j) { return ""; }
@@ -1003,6 +1003,19 @@ index 36a14e2ff98583917de76a7b26c60e015cae9578..a44ceecd9bc6ffd45811f2e3c6770173
                ...defaultMenuOptions,
                placement: "top-end",
              });
+diff --git a/app/client/components/Forms/styles.ts b/app/client/components/Forms/styles.ts
+index be72539526714a31b9a42f4b01c20a032bccb9c1..404a459aecef23d5df75b0962b20f16dc92c8519 100644
+--- a/app/client/components/Forms/styles.ts
++++ b/app/client/components/Forms/styles.ts
+@@ -25,6 +25,8 @@ export const cssFormView = styled("div.flexauto.flexvbox", `
+ `);
+ 
+ export const cssFormContainer = styled("div", `
++  font-family: "Vazirmatn", Tahoma, sans-serif;
++  & input, & textarea, & select, & button { font-family: inherit; }
+   background-color: ${theme.mainPanelBg};
+   color: ${theme.text};
+   width: 600px;
 diff --git a/app/client/components/GridView.ts b/app/client/components/GridView.ts
 index a468e9119a511fb943e28941c68afd354c9db531..4196d71e91f3448d64b58126faea37a4b02dd616 100644
 --- a/app/client/components/GridView.ts
@@ -2546,6 +2559,28 @@ index f3d82213be4a6f4da76716af3d6954aba82275a3..85cb0173b81f1b4032ad4358d08b8713
      this._popper = createPopper(_triggerElem, content, popperOptions);
      this.onDispose(() => this._popper.destroy());
    }
+diff --git a/app/client/lib/formUtils.ts b/app/client/lib/formUtils.ts
+index 23ee43fc597b3492c64f572fd99475ca58c51231..4c46e34082bd596325fdba3885be24a54dc15743 100644
+--- a/app/client/lib/formUtils.ts
++++ b/app/client/lib/formUtils.ts
+@@ -128,6 +128,17 @@ export class TypedFormData {
+     if (value === null) { return null; }
+ 
+     const type = this.type(key);
++    if (type === "Date" && typeof value === "string") {
++      // The Jalali input sends an ISO Gregorian calendar date. Send Grist's UTC seconds directly,
++      // avoiding a second locale-dependent parse on the server (which otherwise can save AltText).
++      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
++      if (match) {
++        const date = new Date(`${value}T00:00:00.000Z`);
++        if (Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value) {
++          return date.valueOf() / 1000;
++        }
++      }
++    }
+     return type === "Ref" || type === "RefList" ? Number(value) : value;
+   }
+ 
 diff --git a/app/client/lib/imports.js b/app/client/lib/imports.js
 index c48cdfc61de375c52ed9c822a306483554b8fe0d..6ad6093d24f856939e43c6833c992d126a6f424e 100644
 --- a/app/client/lib/imports.js
@@ -3749,11 +3784,137 @@ index fd71482e847dd759f46ac37a66fc6e81b1230edd..47b38fba12e21798672cdd8f086cbabe
    /** Choices for a Choice or Choice List field. */
    choices?: string[];
    /** Text or Any field format. Defaults to `"singleline"`. */
+diff --git a/app/client/ui/FormContainer.ts b/app/client/ui/FormContainer.ts
+index a124327b05621e41b2f7f96daa0b56b26fb56c98..ffa3b807d33c12aefc54bf17f7276851790ca5af 100644
+--- a/app/client/ui/FormContainer.ts
++++ b/app/client/ui/FormContainer.ts
+@@ -1,49 +1,18 @@
+-import { makeT } from "app/client/lib/localization";
+ import { colors, mediaSmall } from "app/client/ui2018/cssVars";
+-import { icon } from "app/client/ui2018/icons";
+-import { commonUrls } from "app/common/gristUrls";
+ 
+ import { DomContents, DomElementArg, styled } from "grainjs";
+ 
+-const t = makeT("FormContainer");
+-
+ export function buildFormMessagePage(buildBody: () => DomContents, ...args: DomElementArg[]) {
+   return cssFormMessagePage(
+     cssFormMessage(
+       cssFormMessageBody(
+         buildBody(),
+       ),
+-      cssFormMessageFooter(
+-        buildFormFooter(),
+-      ),
+     ),
+     ...args,
+   );
+ }
+ 
+-export function buildFormFooter() {
+-  return [
+-    cssPoweredByGrist(
+-      cssPoweredByGristLink(
+-        {
+-          "href": commonUrls.forms,
+-          "target": "_blank",
+-          "aria-label": t("Powered by Grist"),
+-        },
+-        t("Powered by"),
+-        cssGristLogo(),
+-      ),
+-    ),
+-    cssBuildForm(
+-      cssBuildFormLink(
+-        { href: commonUrls.forms, target: "_blank" },
+-        t("Build your own form"),
+-        icon("Expand"),
+-      ),
+-    ),
+-  ];
+-}
+-
+ export const cssFormMessageImageContainer = styled("div", `
+   margin-top: 28px;
+   display: flex;
+@@ -90,60 +59,3 @@ const cssFormMessageBody = styled("main", `
+     }
+   }
+ `);
+-
+-const cssFormMessageFooter = styled("footer", `
+-  border-top: 1px solid ${colors.darkGrey};
+-  padding: 8px 16px;
+-  width: 100%;
+-`);
+-
+-const cssPoweredByGrist = styled("div", `
+-  color: ${colors.darkText};
+-  font-size: 13px;
+-  font-style: normal;
+-  font-weight: 600;
+-  line-height: 16px;
+-  display: flex;
+-  align-items: center;
+-  justify-content: center;
+-  padding: 0px 10px;
+-`);
+-
+-const cssPoweredByGristLink = styled("a", `
+-  display: flex;
+-  align-items: center;
+-  justify-content: center;
+-  gap: 8px;
+-  color: ${colors.darkText};
+-  text-decoration: none;
+-`);
+-
+-const cssGristLogo = styled("div", `
+-  width: 58px;
+-  height: 20.416px;
+-  flex-shrink: 0;
+-  background: url(img/logo-grist.png);
+-  background-position: 0 0;
+-  background-size: contain;
+-  background-color: transparent;
+-  background-repeat: no-repeat;
+-  margin-top: 3px;
+-`);
+-
+-const cssBuildForm = styled("div", `
+-  display: flex;
+-  align-items: center;
+-  justify-content: center;
+-  margin-top: 8px;
+-`);
+-
+-const cssBuildFormLink = styled("a", `
+-  display: flex;
+-  align-items: center;
+-  justify-content: center;
+-  font-size: 11px;
+-  line-height: 16px;
+-  text-decoration-line: underline;
+-  color: ${colors.darkGreen};
+-  --icon-color: ${colors.darkGreen};
+-`);
 diff --git a/app/client/ui/FormPage.ts b/app/client/ui/FormPage.ts
-index 3b2814d7008597e3a3ad67bedd83b894460c08d0..eed37d06e86c4d575b6dd959335b2d7f5f69b42b 100644
+index 3b2814d7008597e3a3ad67bedd83b894460c08d0..bf1f67aa1f894885adf7311cb4040e5b7c11f9ef 100644
 --- a/app/client/ui/FormPage.ts
 +++ b/app/client/ui/FormPage.ts
-@@ -71,6 +71,7 @@ export class FormPage extends Disposable {
+@@ -3,10 +3,8 @@ import { handleSubmit, TypedFormData } from "app/client/lib/formUtils";
+ import { makeT } from "app/client/lib/localization";
+ import { sanitizeHttpUrl } from "app/client/lib/sanitizeUrl";
+ import { FormModel, FormModelImpl } from "app/client/models/FormModel";
+-import { buildFormFooter } from "app/client/ui/FormContainer";
+ import { FormErrorPage } from "app/client/ui/FormErrorPage";
+ import { FormSuccessPage } from "app/client/ui/FormSuccessPage";
+-import { withInfoTooltip } from "app/client/ui/tooltips";
+ import { colors } from "app/client/ui2018/cssVars";
+ import { ApiError } from "app/common/ApiError";
+ import { getPageTitleSuffix } from "app/common/gristUrls";
+@@ -71,6 +69,7 @@ export class FormPage extends Disposable {
  
        const formRenderer = FormRenderer.new(rootLayoutNode, {
          fields: form.formFieldsById,
@@ -3761,6 +3922,77 @@ index 3b2814d7008597e3a3ad67bedd83b894460c08d0..eed37d06e86c4d575b6dd959335b2d7f
          rootLayoutNode,
          disabled: this._model.submitting,
          error: this._error,
+@@ -82,12 +81,6 @@ export class FormPage extends Disposable {
+         cssFormBorder(
+           testId("framing"),
+           cssFormBorder.cls(`-${formFraming}`),
+-          formFraming !== "border" ? null :
+-            cssFormBorderHelp(withInfoTooltip(
+-              "Grist Form",
+-              "formFraming",
+-              { iconDomArgs: [cssFormBorderHelpButton.cls("")] },
+-            )),
+           cssForm(
+             cssFormBody(
+               cssFormContent(
+@@ -103,9 +96,6 @@ export class FormPage extends Disposable {
+             ),
+           ),
+         ),
+-        cssFormFooter(
+-          buildFormFooter(),
+-        ),
+         testId("page"),
+       );
+     });
+@@ -157,6 +147,10 @@ const bodyStyles = styled("body", `
+ 
+ const cssPageContainer = styled("div", `
+   padding: 20px;
++  font-family: "Vazirmatn", Tahoma, sans-serif;
++  & input, & textarea, & select, & button {
++    font-family: inherit;
++  }
+ `);
+ 
+ const cssFormBorder = styled("div", `
+@@ -175,27 +169,6 @@ const cssFormBorder = styled("div", `
+   }
+ `);
+ 
+-const cssFormBorderHelp = styled("div", `
+-  color: white;
+-  position: absolute;
+-  top: -18px;
+-  right: 18px;
+-  font-size: 12px;
+-`);
+-
+-const cssFormBorderHelpButton = styled("div", `
+-  border-color: white;
+-  color: white;
+-  height: 1rem;
+-  width: 1rem;
+-  font-size: 0.9rem;
+-  &:hover {
+-    background-color: rgba(0, 0, 0, 0.1);
+-    border-color: white;
+-    color: white;
+-  }
+-`);
+-
+ const cssForm = styled("div", `
+   display: flex;
+   position: relative;
+@@ -255,8 +228,3 @@ const cssFormContent = styled("form", `
+     margin: 4px 0px;
+   }
+ `);
+-
+-const cssFormFooter = styled("footer", `
+-  padding: 8px 16px;
+-  width: 100%;
+-`);
 diff --git a/app/client/ui/GridViewMenus.ts b/app/client/ui/GridViewMenus.ts
 index dc4830168262d695e7740e744fc53202a7e1b877..ad03e4d43fba65e078eb1f89c9bf787f42f62b6a 100644
 --- a/app/client/ui/GridViewMenus.ts
@@ -521294,6 +521526,47 @@ y4<^y<HI=iJP@IjYMG{-)*+@aKC8d?ca}H5D^xmH$YbAHwW9%LHH(DgZd;kDx)Yhl~
 literal 0
 HcmV?d00001
 
+diff --git a/static/form.html b/static/form.html
+index cd5a28cdee5db8643a92cef48e7b69c51abd527e..fac1cd0ebaf316a6a9b2870fa9a011a9dc659f08 100644
+--- a/static/form.html
++++ b/static/form.html
+@@ -9,6 +9,36 @@
+   <link rel="icon" type="image/x-icon" href="icons/favicon.png" />
+   <link rel="stylesheet" href="icons/icons.css">
+   <!-- INSERT CUSTOM -->
++  <style>
++    @font-face {
++      font-family: "Vazirmatn";
++      src: url("fonts/vazirmatn/vazirmatn-arabic-400-normal.woff2") format("woff2");
++      font-weight: 400;
++      font-display: swap;
++      unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
++    }
++    @font-face {
++      font-family: "Vazirmatn";
++      src: url("fonts/vazirmatn/vazirmatn-latin-400-normal.woff2") format("woff2");
++      unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2190-21FF, U+2212;
++      font-weight: 400;
++      font-display: swap;
++    }
++    @font-face {
++      font-family: "Vazirmatn";
++      src: url("fonts/vazirmatn/vazirmatn-arabic-700-normal.woff2") format("woff2");
++      font-weight: 700;
++      font-display: swap;
++      unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
++    }
++    @font-face {
++      font-family: "Vazirmatn";
++      src: url("fonts/vazirmatn/vazirmatn-latin-700-normal.woff2") format("woff2");
++      unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2190-21FF, U+2212;
++      font-weight: 700;
++      font-display: swap;
++    }
++  </style>
+   <title>Grist Form<!-- INSERT TITLE SUFFIX --></title>
+ </head>
+ <body>
 diff --git a/test/client/ui/CalendarTimeColumns.ts b/test/client/ui/CalendarTimeColumns.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..abda6208a8a5e855b38c00b7416962d4c62a7086
@@ -521334,6 +521607,61 @@ index 0000000000000000000000000000000000000000..abda6208a8a5e855b38c00b7416962d4
 +    const range = new EventRange({ startDate: day, endDate: null, isAllDay: undefined,
 +      startTime: 3600, endTime: 0 }, ctx, tzDate);
 +    assert.equal(range.start.valueOf(), range.end.valueOf());
++  });
++});
+diff --git a/test/client/ui/FormPresentation.ts b/test/client/ui/FormPresentation.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..60024565989417746f22a4f77b7754ab66911db7
+--- /dev/null
++++ b/test/client/ui/FormPresentation.ts
+@@ -0,0 +1,49 @@
++import { setGlobals } from "app/client/lib/browserGlobals";
++import { buildFormMessagePage } from "app/client/ui/FormContainer";
++import { FormPage } from "app/client/ui/FormPage";
++
++import { assert } from "chai";
++import { dom, Observable } from "grainjs";
++import { popGlobals, pushGlobals } from "grainjs/dist/cjs/lib/browserGlobals";
++import { JSDOM, VirtualConsole } from "jsdom";
++
++describe("Published form presentation", function() {
++  it("omits branding and the framing help menu, including on message pages", function() {
++    const win = new JSDOM("<!doctype html><html><body></body></html>", {
++      url: "https://example.org/", virtualConsole: new VirtualConsole(),
++    }).window;
++    pushGlobals(win);
++    const oldGlobals = setGlobals(win as any);
++    const oldWindow = (global as any).window;
++    const oldDocument = (global as any).document;
++    (global as any).window = win;
++    (global as any).document = win.document;
++    (win as any).gristConfig = { formFraming: "border" };
++    try {
++      const layout = { id: "root", type: "Layout", children: [] };
++      const page: any = Object.create(FormPage.prototype);
++      page._model = {
++        form: Observable.create(null, { formFieldsById: {} }),
++        formLayout: Observable.create(null, layout),
++        submitting: Observable.create(null, false),
++      };
++      page._error = Observable.create(null, null);
++      const form = dom("div", page._buildFormPageDom());
++      const message = buildFormMessagePage(() => "Success");
++      win.document.body.append(form, message);
++      for (const el of [form, message]) {
++        assert.isNull(el.querySelector("footer"));
++        assert.isNull(el.querySelector('a[href*="getgrist.com"]'));
++        assert.notInclude(el.textContent, "Powered by");
++      }
++      assert.isNull(form.querySelector('[aria-label="Grist Form"]'));
++      dom.domDispose(form);
++      dom.domDispose(message);
++    } finally {
++      (global as any).window = oldWindow;
++      (global as any).document = oldDocument;
++      setGlobals(oldGlobals);
++      popGlobals();
++    }
 +  });
 +});
 diff --git a/test/client/ui/GridViewMenusDateHelpers.ts b/test/client/ui/GridViewMenusDateHelpers.ts
@@ -521499,6 +521827,38 @@ index 0000000000000000000000000000000000000000..3adef3b76226ed3f420e9c0350e8ceb3
 +    });
 +  });
 +});
+diff --git a/test/client/ui/JalaliDateEditor.ts b/test/client/ui/JalaliDateEditor.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..b7ad9e1e1be4a88d87c8894feeb68dba625708d2
+--- /dev/null
++++ b/test/client/ui/JalaliDateEditor.ts
+@@ -0,0 +1,26 @@
++import { assert } from "chai";
++
++describe("Jalali grid date editor", function() {
++  it("saves both typed and picker-formatted dates as numeric UTC dates", function() {
++    const previous = (global as any).$;
++    (global as any).$ = { fn: {} };
++    try {
++      // DateEditor patches the optional jQuery datepicker when its module loads.
++      // eslint-disable-next-line @typescript-eslint/no-require-imports
++      const { DateEditor } = require("app/client/widgets/DateEditor") as typeof import("app/client/widgets/DateEditor");
++      const editor: any = {
++        textInput: { value: "۱۴۰۵/۰۹/۱۰" }, safeFormat: "YYYY/MM/DD", timezone: "UTC", jalali: true,
++      };
++      assert.equal(DateEditor.prototype.getCellValue.call(editor), Date.parse("2026-12-01T00:00:00Z") / 1000);
++      editor.textInput.value = (DateEditor.prototype as any)._formatJalali.call(editor, { jy: 1405, jm: 5, jd: 25 });
++      assert.equal(DateEditor.prototype.getCellValue.call(editor), Date.parse("2026-08-16T00:00:00Z") / 1000);
++      editor.textInput.value = "not a date";
++      assert.equal(DateEditor.prototype.getCellValue.call(editor), "not a date");
++      editor.jalali = false;
++      editor.textInput.value = "2026/08/16";
++      assert.equal(DateEditor.prototype.getCellValue.call(editor), Date.parse("2026-08-16T00:00:00Z") / 1000);
++    } finally {
++      (global as any).$ = previous;
++    }
++  });
++});
 diff --git a/test/client/ui/JalaliFilterCalendar.ts b/test/client/ui/JalaliFilterCalendar.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..e5064127e559c8215c7986f54d29f4335a4a6479
@@ -521559,12 +521919,13 @@ index 0000000000000000000000000000000000000000..e5064127e559c8215c7986f54d29f433
 +});
 diff --git a/test/client/ui/JalaliForm.ts b/test/client/ui/JalaliForm.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..98ebfaa8e79cccc39e5c198975ac536e3bfbfab7
+index 0000000000000000000000000000000000000000..d5eef3a0774792c8609866f01760b0fa48be0f33
 --- /dev/null
 +++ b/test/client/ui/JalaliForm.ts
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,103 @@
 +import { FormLayoutNode, FormRenderer } from "app/client/components/FormRenderer";
 +import { setGlobals } from "app/client/lib/browserGlobals";
++import { TypedFormData, typedFormDataToJson } from "app/client/lib/formUtils";
 +
 +import { assert } from "chai";
 +import { dom, Observable } from "grainjs";
@@ -521572,6 +521933,51 @@ index 0000000000000000000000000000000000000000..98ebfaa8e79cccc39e5c198975ac536e
 +import { JSDOM, VirtualConsole } from "jsdom";
 +
 +describe("Jalali form date", function() {
++  it("submits a typed date and a picked date as UTC seconds, not alternate text", async function() {
++    const win = new JSDOM("<!doctype html><html dir='rtl'><body></body></html>", {
++      url: "https://example.org/", virtualConsole: new VirtualConsole(),
++    }).window;
++    pushGlobals(win);
++    const oldGlobals = setGlobals(win as any);
++    const oldDocument = (global as any).document;
++    const oldFormData = (global as any).FormData;
++    (global as any).document = win.document;
++    (global as any).FormData = win.FormData;
++    try {
++      const node: FormLayoutNode = { id: "1", type: "Field", leaf: 1 };
++      const renderer = FormRenderer.new(node, {
++        fields: { 1: { colId: "When", question: "Date", description: "", type: "Date", refValues: null,
++          options: { jalali: true, formRequired: true } } },
++        rootLayoutNode: node, disabled: Observable.create(null, false), error: Observable.create(null, null),
++      });
++      const form = dom("form", renderer.render());
++      win.document.body.appendChild(form);
++      const input = form.querySelector<HTMLInputElement>(".test-form-jalali-date-input")!;
++      input.value = "۱۴۰۵/۰۵/۲۵";
++      input.dispatchEvent(new win.Event("input", { bubbles: true }));
++      assert.isTrue(input.checkValidity());
++      assert.deepEqual(typedFormDataToJson(new TypedFormData(form)),
++        { When: Date.parse("2026-08-16T00:00:00Z") / 1000 });
++      input.focus();
++      const day = Array.from(form.querySelectorAll("button")).find(el => el.textContent === "۲۶");
++      assert.isOk(day);
++      day!.click();
++      await new Promise(resolve => setTimeout(resolve, 5));
++      assert.isTrue(input.checkValidity());
++      assert.deepEqual(typedFormDataToJson(new TypedFormData(form)),
++        { When: Date.parse("2026-08-17T00:00:00Z") / 1000 });
++      renderer.reset();
++      assert.deepEqual(typedFormDataToJson(new TypedFormData(form)), {});
++      renderer.dispose();
++      dom.domDispose(form);
++    } finally {
++      (global as any).document = oldDocument;
++      (global as any).FormData = oldFormData;
++      setGlobals(oldGlobals);
++      popGlobals();
++    }
++  });
++
 +  it("submits Gregorian dates while displaying Jalali and preserves time", async function() {
 +    const win = new JSDOM("<!doctype html><html dir='rtl'><body></body></html>", {
 +      url: "https://example.org/", virtualConsole: new VirtualConsole(),

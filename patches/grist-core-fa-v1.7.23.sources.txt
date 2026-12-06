@@ -1,3 +1,3 @@
 # Consolidated Persian overlay; three-way transferred from Core 6346baff to v1.7.23.
 # Desktop typography, generated-asset ignores and regression tests retained from v0.17.0.
-AliMalakoo/grist-core-fa arena/afb19075-grist-core-fa 99685bf19c4b51738d32d36074d0d467934bbdd8
+AliMalakoo/grist-core-fa arena/afb19075-grist-core-fa 331f5ce143ee04e75442e441fa6b12c58b50bed5
