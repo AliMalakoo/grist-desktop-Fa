@@ -167,3 +167,5 @@ jobs:
             exit "$status"
           fi
 
+
+# Release request: Windows v0.19.0, verified build run 47602363952.
