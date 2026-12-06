@@ -9305,7 +9305,7 @@ index 0000000000000000000000000000000000000000..f2b0cbe2c522bf4bf3caa5939ebf2cd4
 +  return { jy, jm, jd: Math.min(j.jd, jalaliMonthLength(jy, jm)) };
 +}
 diff --git a/app/common/parseDate.ts b/app/common/parseDate.ts
-index 4543c09b557b9e771e6c6bdef187683d5da0862f..30636582347d8fdebe8db93e6f89d6aed718c197 100644
+index 4543c09b557b9e771e6c6bdef187683d5da0862f..f10bc1d875301c223051be7d69c1423ec8006570 100644
 --- a/app/common/parseDate.ts
 +++ b/app/common/parseDate.ts
 @@ -1,4 +1,5 @@
@@ -9405,7 +9405,7 @@ index 4543c09b557b9e771e6c6bdef187683d5da0862f..30636582347d8fdebe8db93e6f89d6ae
 +  const jalaliDate = fromJalali(date, dateFormat || undefined, jalali);
 +  const input = (jalaliDate === null) ? date : jalaliDate;
 +  const format = (jalaliDate === null) ? (dateFormat || "YYYY-MM-DD") : "YYYY-MM-DD";
-+  const dateFormats = [..._buildVariations(format, input), ...UNAMBIGUOUS_FORMATS];
++  const dateFormats = [format.replace(SEPARATORS, " ").trim(), ..._buildVariations(format, input), ...UNAMBIGUOUS_FORMATS];
 +  const cleanDate = input.replace(SEPARATORS, " ").trim();
    for (const format of dateFormats) {
      const m = moment.tz(cleanDate, format, true, timezone);
