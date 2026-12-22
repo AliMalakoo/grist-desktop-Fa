@@ -16,7 +16,7 @@ on:
       version:
         description: New Grist Desktop release version (must not already exist)
         required: true
-        default: '0.19.0'
+        default: '0.20.0'
         type: string
 
 permissions:
@@ -144,8 +144,8 @@ jobs:
           cat > release-notes.md <<EOF
           ## Grist Desktop فارسی ${tag}
 
-          - مبتنی بر commit 331f5ce143ee04e75442e441fa6b12c58b50bed5 از مخزن grist-core-fa و Grist Core v1.7.23.
-          - اصلاح ارسال تاریخ شمسی در فرم و ساده‌سازی ظاهر فرم، علاوه بر تغییرات تجمیعی فارسی و تقویم جلالی.
+          - مبتنی بر commit c71d2b823152c4553561677a4e445a2890f59cfa از مخزن grist-core-fa و Grist Core v1.7.23.
+          - بهبود اندازه‌گذاری راست‌به‌چپ ویجت‌ها، نمایش تقویم و فارسی‌سازی ویجت‌های مستقل، همراه با اصلاحات پیشین فرم و تاریخ شمسی.
           - آزمون‌های هدفمند تاریخ و فرم، بررسی فایل‌های بسته، نصب و آزمون اولیهٔ رابط دسکتاپ در ویندوز اجرا شده‌اند.
           - آزمون اولیهٔ دسکتاپ به‌تنهایی صحت تمام تعاملات جدول راست‌به‌چپ و تاریخ را تضمین نمی‌کند.
 
@@ -168,4 +168,3 @@ jobs:
           fi
 
 
-# Release request: Windows v0.19.0, verified build run 47602363952.

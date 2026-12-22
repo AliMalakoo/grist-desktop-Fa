@@ -86,12 +86,20 @@ jobs:
             exit 1
           }
           $env:NODE_PATH = "$PWD/core/_build;$PWD/core/_build/stubs;$PWD/core/_build/ext"
-          node ./node_modules/mocha/bin/mocha.js --timeout 30000 core/_build/test/client/ui/JalaliDateEditor.js core/_build/test/client/ui/JalaliForm.js core/_build/test/client/ui/FormPresentation.js core/_build/test/client/ui/JalaliFilterCalendar.js core/_build/test/common/DateParser.js 2>&1 | Tee-Object -FilePath test-run.log
+          node ./node_modules/mocha/bin/mocha.js --timeout 30000 core/_build/test/client/ui/JalaliDateEditor.js core/_build/test/client/ui/JalaliForm.js core/_build/test/client/ui/FormPresentation.js core/_build/test/client/ui/JalaliFilterCalendar.js core/_build/test/common/DateParser.js core/_build/test/client/ui/JalaliTimedEvents.js core/_build/test/client/ui/CalendarTimeColumns.js 2>&1 | Tee-Object -FilePath test-run.log
           if ($LASTEXITCODE -ne 0) {
             $reason = ((Get-Content test-run.log -Tail 25) -join ' ') -replace '%', '%25'
             Write-Host "::error title=Persian date and form tests::$reason"
             exit 1
           }
+
+      - name: Test standalone Persian widgets
+        shell: pwsh
+        run: |
+          Push-Location fa-overlay
+          node tests/standalone-widgets-fa.cjs
+          if ($LASTEXITCODE -ne 0) { throw "Standalone widget test failed" }
+          Pop-Location
 
       - name: Package verified Windows x64 application directory
         run: yarn run electron:dir:win

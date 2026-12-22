@@ -12,7 +12,9 @@ app/client/components/Forms/Field.ts
 app/client/components/Forms/FormView.ts
 app/client/components/Forms/styles.ts
 app/client/components/GridView.ts
+app/client/components/Importer.ts
 app/client/components/JalaliCalendar.ts
+app/client/components/LayoutEditor.ts
 app/client/components/TypeConversion.ts
 app/client/lib/TokenField.ts
 app/client/lib/autocomplete.ts
@@ -255,6 +257,7 @@ plugins/grist-widgets/gantt/v0/assets/index-Pk1DjNfV.css
 plugins/grist-widgets/gantt/v0/grist-plugin-api-0.1.6.js
 plugins/grist-widgets/gantt/v0/index.html
 plugins/grist-widgets/gantt/v0/licenses.json
+plugins/grist-widgets/gantt/v0/persian.css
 plugins/grist-widgets/gantt/v0/release.json
 plugins/grist-widgets/grouped-view/v0/CHANGELOG.md
 plugins/grist-widgets/grouped-view/v0/THIRD-PARTY-NOTICES.txt
@@ -268,6 +271,7 @@ plugins/grist-widgets/grouped-view/v0/assets/index-TiJwRfBx.js
 plugins/grist-widgets/grouped-view/v0/grist-plugin-api-0.1.6.js
 plugins/grist-widgets/grouped-view/v0/index.html
 plugins/grist-widgets/grouped-view/v0/licenses.json
+plugins/grist-widgets/grouped-view/v0/persian.css
 plugins/grist-widgets/grouped-view/v0/release.json
 plugins/grist-widgets/inspect/api.html
 plugins/grist-widgets/inspect/api.js
@@ -297,6 +301,7 @@ plugins/grist-widgets/kanban-board/v0/assets/index-EN_ZuB2a.css
 plugins/grist-widgets/kanban-board/v0/grist-plugin-api-0.1.6.js
 plugins/grist-widgets/kanban-board/v0/index.html
 plugins/grist-widgets/kanban-board/v0/licenses.json
+plugins/grist-widgets/kanban-board/v0/persian.css
 plugins/grist-widgets/kanban-board/v0/release.json
 plugins/grist-widgets/mail-merge/v0/CHANGELOG.md
 plugins/grist-widgets/mail-merge/v0/THIRD-PARTY-NOTICES.txt
@@ -586,6 +591,7 @@ test/client/ui/GridViewMenusDateHelpers.ts
 test/client/ui/JalaliDateEditor.ts
 test/client/ui/JalaliFilterCalendar.ts
 test/client/ui/JalaliForm.ts
+test/client/ui/JalaliTimedEvents.ts
 test/common/DateParser.ts
 test/common/JalaliFilter.ts
 test/common/PersianCurrency.ts
